@@ -18,7 +18,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['confirmedAt', 'confirmedBy'])
         && request.resource.data.confirmedBy == 'Culi (Thịnh)';
-      allow delete: if false;
+      allow delete: if request.auth != null;
     }
   }
 }

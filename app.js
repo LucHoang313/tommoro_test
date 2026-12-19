@@ -9,7 +9,7 @@ const firebaseConfig = {
 };
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 
 const $ = (id) => document.getElementById(id);
@@ -86,14 +86,23 @@ function renderNotifications(items) {
         <div class="notice-hands">${(x.hands||[]).map(escapeHtml).join(" + ")}</div>
         <div class="notice-time">Gửi lúc ${formatTime(x.createdAt)}${x.confirmedAt?` · Xác nhận lúc ${formatTime(x.confirmedAt)}`:""}</div>
       </div>
-      ${x.confirmedAt?'<span class="done-label">✓ Đã xác nhận</span>':`<button class="confirm-button" data-confirm="${x.id}">✓ Xác nhận</button>`}
+      <div class="notice-actions">
+        ${x.confirmedAt?'<span class="done-label">✓ Đã xác nhận</span>':`<button class="confirm-button" data-confirm="${x.id}">✓ Xác nhận</button>`}
+        <button class="delete-button" data-delete="${x.id}">Xóa</button>
+      </div>
     </article>`).join("");
   list.querySelectorAll("[data-confirm]").forEach(button=>button.addEventListener("click",()=>confirmRequest(button.dataset.confirm)));
+  list.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteRequest(button.dataset.delete)));
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function confirmRequest(id) {
   try { await updateDoc(doc(db,"requests",id),{confirmedAt:serverTimestamp(),confirmedBy:"Culi (Thịnh)"}); toast("Đã xác nhận yêu cầu."); }
   catch(e){console.error(e);toast("Không thể xác nhận. Kiểm tra kết nối hoặc quyền Firestore.");}
+}
+async function deleteRequest(id) {
+  if(!window.confirm("Bạn có chắc muốn xóa thông báo này? Thao tác này không thể hoàn tác."))return;
+  try { await deleteDoc(doc(db,"requests",id)); toast("Đã xóa thông báo."); }
+  catch(e){console.error(e);toast("Không thể xóa thông báo. Kiểm tra kết nối hoặc quyền Firestore.");}
 }
 function playAlert() {
   if(!soundEnabled||!audioContext)return;

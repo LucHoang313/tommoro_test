@@ -35,7 +35,8 @@ D. CÁCH SỬ DỤNG
 - Mở cùng URL trên các thiết bị.
 - Collector/Curator chọn vai trò, chọn Cell, chọn Tay trái/Tay phải rồi Gửi.
 - Culi chọn vai trò Culi (Thịnh), bấm “Bật âm thanh cảnh báo” một lần sau khi mở trang.
-- Khi có yêu cầu mới, danh sách cập nhật tự động. Culi bấm Xác nhận để đánh dấu đã tiếp nhận.
+- Khi có yêu cầu mới, danh sách cập nhật tự động. Culi bấm Xác nhận để đánh dấu đã tiếp nhận hoặc Xóa để xóa thông báo khỏi hệ thống.
+- Nếu đã triển khai Firestore Rules trước đó, hãy dán và Publish lại nội dung file firestore.rules để bật quyền xóa.
 
 LƯU Ý QUAN TRỌNG
 - Trình duyệt thường chặn âm thanh tự phát. Vì vậy Culi cần bấm “Bật âm thanh cảnh báo” sau khi vào trang. Trang phải đang mở để nhận cảnh báo âm thanh tức thời.
