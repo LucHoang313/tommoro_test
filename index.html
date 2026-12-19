@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101827" />
+  <title>Cell Dispatch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" id="homeButton"><span class="brand-mark">C</span><span>CELL<span class="brand-light"> DISPATCH</span></span></a>
+      <div class="connection"><span class="pulse"></span><span id="connectionText">Đang kết nối...</span></div>
+    </header>
+
+    <section id="homeScreen" class="screen">
+      <div class="hero">
+        <div class="eyebrow">WORKSPACE · CELL COORDINATION</div>
+        <h1>Bạn là <span>ai?</span></h1>
+        <p>Chọn vai trò để bắt đầu điều phối công việc.</p>
+      </div>
+      <div class="role-grid">
+        <button class="role-card collector-card" data-role="Collector">
+          <span class="role-icon">▣</span><span class="role-name">Collector</span>
+          <span class="role-desc">Gửi yêu cầu theo từng Cell</span><span class="role-arrow">→</span>
+        </button>
+        <button class="role-card curator-card" data-role="Curator">
+          <span class="role-icon">▤</span><span class="role-name">Curator</span>
+          <span class="role-desc">Điều phối nhanh 15 Cell</span><span class="role-arrow">→</span>
+        </button>
+        <button class="role-card culi-card" data-role="Culi">
+          <span class="role-icon">♢</span><span class="role-name">Culi <small>(Thịnh)</small></span>
+          <span class="role-desc">Nhận và xác nhận thông báo</span><span class="role-arrow">→</span>
+        </button>
+      </div>
+      <p class="home-note">Các thiết bị được đồng bộ thông qua Firebase.</p>
+    </section>
+
+    <section id="senderScreen" class="screen hidden">
+      <div class="page-heading">
+        <div><div class="eyebrow" id="senderEyebrow">SENDER WORKSPACE</div><h2 id="senderTitle">Chọn Cell</h2><p id="senderSubtitle">Chọn Cell và vị trí cần hỗ trợ.</p></div>
+        <button class="ghost-button" id="backHome">← Đổi vai trò</button>
+      </div>
+      <div id="collectorPicker" class="panel hidden">
+        <div class="panel-title"><span>01</span><div><h3>Lựa chọn Cell của bạn</h3><p>Chọn một Cell để tiếp tục</p></div></div>
+        <div class="cell-grid" id="collectorCells"></div>
+      </div>
+      <div id="curatorPicker" class="panel hidden">
+        <div class="panel-title"><span>01</span><div><h3>Danh sách 15 Cell</h3><p>Chọn một Cell bất kỳ để gửi yêu cầu</p></div></div>
+        <div class="cell-grid" id="curatorCells"></div>
+      </div>
+      <div id="requestPanel" class="panel hidden">
+        <div class="panel-title"><span>02</span><div><h3>Chọn vị trí</h3><p id="selectedCellLabel">Cell 01</p></div></div>
+        <div class="hand-options">
+          <label class="hand-option"><input type="checkbox" name="hand" value="Tay trái"><span class="hand-symbol">←</span><span><b>Tay trái</b><small>Left hand</small></span><span class="checkmark">✓</span></label>
+          <label class="hand-option"><input type="checkbox" name="hand" value="Tay phải"><span class="hand-symbol">→</span><span><b>Tay phải</b><small>Right hand</small></span><span class="checkmark">✓</span></label>
+        </div>
+        <button class="primary-button" id="sendRequest" disabled>Gửi thông báo <span>→</span></button>
+        <p class="form-hint" id="sendHint">Chọn ít nhất một vị trí để gửi.</p>
+      </div>
+      <div class="panel history-panel">
+        <div class="panel-title"><span>↗</span><div><h3>Thông báo gần đây</h3><p>Các yêu cầu mới nhất từ hệ thống</p></div></div>
+        <div id="senderRecent" class="mini-list"><div class="empty-state">Chưa có thông báo nào.</div></div>
+      </div>
+    </section>
+
+    <section id="culiScreen" class="screen hidden">
+      <div class="page-heading">
+        <div><div class="eyebrow">RECEIVER WORKSPACE</div><h2>Thông báo công việc</h2><p>Theo dõi yêu cầu từ Collector và Curator.</p></div>
+        <button class="ghost-button" id="backHomeCuli">← Đổi vai trò</button>
+      </div>
+      <div class="culi-toolbar">
+        <div class="sound-status"><span class="sound-dot"></span><span id="soundStatus">Âm thanh chưa được bật</span></div>
+        <button class="sound-button" id="enableSound">♫ Bật âm thanh cảnh báo</button>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card"><small>CHƯA XÁC NHẬN</small><strong id="pendingCount">0</strong></div>
+        <div class="stat-card"><small>ĐÃ XÁC NHẬN</small><strong id="doneCount">0</strong></div>
+        <div class="stat-card"><small>TỔNG YÊU CẦU</small><strong id="totalCount">0</strong></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>◎</span><div><h3>Hàng đợi thông báo</h3><p>Thông báo mới sẽ xuất hiện tự động</p></div><span class="live-tag">● LIVE</span></div>
+        <div id="notificationList" class="notification-list"><div class="empty-state">Đang tải thông báo...</div></div>
+      </div>
+    </section>
+
+    <footer> CELL DISPATCH <span>·</span> SIMPLE TEAM COORDINATION</footer>
+  </main>
+  <div id="toast" class="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
