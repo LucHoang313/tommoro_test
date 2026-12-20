@@ -120,22 +120,25 @@ async function deleteRequest(id) {
 function playAlert() {
   if(!soundEnabled||!audioContext)return;
   const now=audioContext.currentTime;
-  [
-    {low:520,high:880,type:"sawtooth",volume:0.22},
-    {low:260,high:440,type:"sine",volume:0.11},
-  ].forEach(({low,high,type,volume})=>{
+  const duration=2.8;
+  const hum=audioContext.createOscillator(), humGain=audioContext.createGain();
+  hum.type="sawtooth";hum.frequency.value=110;
+  humGain.gain.setValueAtTime(0.0001,now);
+  humGain.gain.exponentialRampToValueAtTime(0.055,now+0.08);
+  humGain.gain.setValueAtTime(0.055,now+duration-0.12);
+  humGain.gain.exponentialRampToValueAtTime(0.0001,now+duration);
+  hum.connect(humGain);humGain.connect(audioContext.destination);hum.start(now);hum.stop(now+duration);
+
+  const pulses=[880,660,880,880,660,880,880,660,880];
+  pulses.forEach((frequency,index)=>{
+    const start=now+Math.floor(index/3)*0.92+(index%3)*0.26;
     const osc=audioContext.createOscillator(), gain=audioContext.createGain();
-    osc.type=type;
-    osc.frequency.setValueAtTime(low,now);
-    for(let sweep=0;sweep<4;sweep++) {
-      const target=sweep%2===0?high:low;
-      osc.frequency.linearRampToValueAtTime(target,now+(sweep+1)*0.7);
-    }
-    gain.gain.setValueAtTime(0.0001,now);
-    gain.gain.exponentialRampToValueAtTime(volume,now+0.04);
-    gain.gain.setValueAtTime(volume,now+2.65);
-    gain.gain.exponentialRampToValueAtTime(0.0001,now+2.8);
-    osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+2.8);
+    osc.type="square";osc.frequency.value=frequency;
+    gain.gain.setValueAtTime(0.0001,start);
+    gain.gain.exponentialRampToValueAtTime(0.22,start+0.015);
+    gain.gain.setValueAtTime(0.22,start+0.16);
+    gain.gain.exponentialRampToValueAtTime(0.0001,start+0.21);
+    osc.connect(gain);gain.connect(audioContext.destination);osc.start(start);osc.stop(start+0.22);
   });
 }
 async function enableSound() {
@@ -156,12 +159,11 @@ async function sendRequest() {
   try {
     await addDoc(collection(db,"requests"),{sender:activeRole,cell:selectedCell,hands,collectorName,createdAt:serverTimestamp(),confirmedAt:null,confirmedBy:null,senderUid:userId});
     toast(`Đã gửi yêu cầu Cell ${String(selectedCell).padStart(2,"0")}.`);
-    selectedCell=null;
-    document.querySelectorAll(".cell-button").forEach(b=>b.classList.remove("selected"));
     document.querySelectorAll('input[name="hand"]').forEach(i=>i.checked=false);
-    $("requestPanel").classList.add("hidden");
-    if(activeRole==="Collector")$("collectorCellSelect").value="";
-    else {
+    if(activeRole==="Curator") {
+      selectedCell=null;
+      document.querySelectorAll(".cell-button").forEach(b=>b.classList.remove("selected"));
+      $("requestPanel").classList.add("hidden");
       $("curatorCollectorName").value="";
       $("curatorNamePanel").classList.add("hidden");
     }
