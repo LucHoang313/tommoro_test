@@ -120,13 +120,22 @@ async function deleteRequest(id) {
 function playAlert() {
   if(!soundEnabled||!audioContext)return;
   const now=audioContext.currentTime;
-  [[0,880],[0.14,1046],[0.28,1318],[0.62,880],[0.76,1046],[0.9,1318]].forEach(([offset,frequency])=>{
+  [
+    {low:520,high:880,type:"sawtooth",volume:0.22},
+    {low:260,high:440,type:"sine",volume:0.11},
+  ].forEach(({low,high,type,volume})=>{
     const osc=audioContext.createOscillator(), gain=audioContext.createGain();
-    const start=now+offset,duration=0.11;
-    osc.type="sine"; osc.frequency.value=frequency;
-    gain.gain.setValueAtTime(0.0001,start); gain.gain.exponentialRampToValueAtTime(0.16,start+0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
-    osc.connect(gain);gain.connect(audioContext.destination);osc.start(start);osc.stop(start+duration);
+    osc.type=type;
+    osc.frequency.setValueAtTime(low,now);
+    for(let sweep=0;sweep<4;sweep++) {
+      const target=sweep%2===0?high:low;
+      osc.frequency.linearRampToValueAtTime(target,now+(sweep+1)*0.7);
+    }
+    gain.gain.setValueAtTime(0.0001,now);
+    gain.gain.exponentialRampToValueAtTime(volume,now+0.04);
+    gain.gain.setValueAtTime(volume,now+2.65);
+    gain.gain.exponentialRampToValueAtTime(0.0001,now+2.8);
+    osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+2.8);
   });
 }
 async function enableSound() {
