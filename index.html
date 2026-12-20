@@ -45,16 +45,26 @@
         <div><div class="eyebrow" id="senderEyebrow">SENDER WORKSPACE</div><h2 id="senderTitle">Chọn Cell</h2><p id="senderSubtitle">Chọn Cell và vị trí cần hỗ trợ.</p></div>
         <button class="ghost-button" id="backHome">← Đổi vai trò</button>
       </div>
+      <div id="collectorNamePanel" class="panel hidden">
+        <div class="panel-title"><span>01</span><div><h3>Nhập tên của bạn</h3><p>Tên Collector sẽ được lưu cùng yêu cầu</p></div></div>
+        <input id="collectorName" class="text-input" type="text" maxlength="80" autocomplete="name" placeholder="Tên Collector" />
+      </div>
       <div id="collectorPicker" class="panel hidden">
-        <div class="panel-title"><span>01</span><div><h3>Lựa chọn Cell của bạn</h3><p>Chọn một Cell để tiếp tục</p></div></div>
-        <div class="cell-grid" id="collectorCells"></div>
+        <div class="panel-title"><span>02</span><div><h3>Lựa chọn Cell của bạn</h3><p>Chọn một Cell để tiếp tục</p></div></div>
+        <select id="collectorCellSelect" class="text-input">
+          <option value="">Chọn Cell</option>
+        </select>
       </div>
       <div id="curatorPicker" class="panel hidden">
         <div class="panel-title"><span>01</span><div><h3>Danh sách 15 Cell</h3><p>Chọn một Cell bất kỳ để gửi yêu cầu</p></div></div>
         <div class="cell-grid" id="curatorCells"></div>
       </div>
+      <div id="curatorNamePanel" class="panel hidden">
+        <div class="panel-title"><span>02</span><div><h3>Nhập tên Collector</h3><p>Nhập tên Collector phụ trách yêu cầu này</p></div></div>
+        <input id="curatorCollectorName" class="text-input" type="text" maxlength="80" autocomplete="off" placeholder="Tên Collector" />
+      </div>
       <div id="requestPanel" class="panel hidden">
-        <div class="panel-title"><span>02</span><div><h3>Chọn vị trí</h3><p id="selectedCellLabel">Cell 01</p></div></div>
+        <div class="panel-title"><span>03</span><div><h3>Chọn vị trí</h3><p id="selectedCellLabel">Cell 01</p></div></div>
         <div class="hand-options">
           <label class="hand-option"><input type="checkbox" name="hand" value="Tay trái"><span class="hand-symbol">←</span><span><b>Tay trái</b><small>Left hand</small></span><span class="checkmark">✓</span></label>
           <label class="hand-option"><input type="checkbox" name="hand" value="Tay phải"><span class="hand-symbol">→</span><span><b>Tay phải</b><small>Right hand</small></span><span class="checkmark">✓</span></label>

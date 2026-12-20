@@ -36,16 +36,18 @@ function makeCells(containerId, onPick) {
 function chooseCell(n, button) {
   selectedCell=n;
   document.querySelectorAll(".cell-button").forEach(b=>b.classList.remove("selected"));
-  button.classList.add("selected");
+  if(button)button.classList.add("selected");
   $("selectedCellLabel").textContent=`Cell ${String(n).padStart(2,"0")}`;
+  if(activeRole==="Curator")$("curatorNamePanel").classList.remove("hidden");
   $("requestPanel").classList.remove("hidden");
   document.querySelectorAll('input[name="hand"]').forEach(i=>i.checked=false);
   updateSendButton();
-  $("requestPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+  (activeRole==="Curator"?$("curatorNamePanel"):$("requestPanel")).scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 function updateSendButton() {
   const count=document.querySelectorAll('input[name="hand"]:checked').length;
-  $("sendRequest").disabled=!selectedCell||count===0;
+  const name=activeRole==="Collector"?$("collectorName").value.trim():$("curatorCollectorName").value.trim();
+  $("sendRequest").disabled=!selectedCell||!name||count===0;
   $("sendHint").textContent=count?"Sẵn sàng gửi yêu cầu.":"Chọn ít nhất một vị trí để gửi.";
 }
 function enterRole(role) {
@@ -57,12 +59,22 @@ function enterRole(role) {
   showScreen(senderScreen);
   $("senderTitle").textContent=role==="Collector"?"Lựa chọn Cell của bạn":"Điều phối Cell";
   $("senderEyebrow").textContent=role.toUpperCase()+" WORKSPACE";
-  $("senderSubtitle").textContent=role==="Collector"?"Chọn một Cell, sau đó chọn tay cần hỗ trợ.":"Chọn một trong 15 Cell để gửi yêu cầu.";
+  $("senderSubtitle").textContent=role==="Collector"?"Nhập tên, chọn một Cell và vị trí cần hỗ trợ.":"Chọn một trong 15 Cell, sau đó nhập tên Collector.";
   $("collectorPicker").classList.toggle("hidden",role!=="Collector");
   $("curatorPicker").classList.toggle("hidden",role!=="Curator");
+  $("collectorNamePanel").classList.toggle("hidden",role!=="Collector");
+  $("curatorNamePanel").classList.add("hidden");
   $("requestPanel").classList.add("hidden");
-  if(role==="Collector") makeCells("collectorCells",(n,b)=>chooseCell(n,b));
-  else makeCells("curatorCells",(n,b)=>chooseCell(n,b));
+  $("collectorName").value="";
+  $("collectorCellSelect").value="";
+  $("curatorCollectorName").value="";
+  if(role==="Collector") {
+    $("collectorPicker").classList.add("hidden");
+    const select=$("collectorCellSelect");
+    select.innerHTML='<option value="">Chọn Cell</option>';
+    cells.forEach(n=>{const option=document.createElement("option");option.value=n;option.textContent=`Cell ${String(n).padStart(2,"0")}`;select.appendChild(option);});
+  } else makeCells("curatorCells",(n,b)=>chooseCell(n,b));
+  updateSendButton();
   renderSenderRecent(latestRequests);
 }
 function formatTime(timestamp) {
@@ -72,7 +84,7 @@ function formatTime(timestamp) {
 }
 function renderSenderRecent(items) {
   const own=items.filter(x=>x.sender===activeRole).slice(0,5);
-  $("senderRecent").innerHTML=own.length?own.map(x=>`<div class="mini-item"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}</span><small>${formatTime(x.createdAt)}</small></div>`).join(""):'<div class="empty-state">Chưa có thông báo nào.</div>';
+  $("senderRecent").innerHTML=own.length?own.map(x=>`<div class="mini-item"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}${x.collectorName?` · ${escapeHtml(x.collectorName)}`:""}</span><small>${formatTime(x.createdAt)}</small></div>`).join(""):'<div class="empty-state">Chưa có thông báo nào.</div>';
 }
 function renderNotifications(items) {
   const pending=items.filter(x=>!x.confirmedAt).length, done=items.length-pending;
@@ -83,6 +95,7 @@ function renderNotifications(items) {
     <article class="notification-card ${x.confirmedAt?'done':'pending'}">
       <div>
         <div class="notice-top"><span class="notice-role ${x.sender==='Curator'?'curator':''}">${escapeHtml(x.sender||"Không rõ")}</span><span class="notice-cell">Cell ${String(x.cell).padStart(2,"0")}</span></div>
+        ${x.collectorName?`<div class="notice-person">Collector: ${escapeHtml(x.collectorName)}</div>`:""}
         <div class="notice-hands">${(x.hands||[]).map(escapeHtml).join(" + ")}</div>
         <div class="notice-time">Gửi lúc ${formatTime(x.createdAt)}${x.confirmedAt?` · Xác nhận lúc ${formatTime(x.confirmedAt)}`:""}</div>
       </div>
@@ -107,12 +120,13 @@ async function deleteRequest(id) {
 function playAlert() {
   if(!soundEnabled||!audioContext)return;
   const now=audioContext.currentTime;
-  [0,0.22].forEach((offset,i)=>{
+  [[0,880],[0.14,1046],[0.28,1318],[0.62,880],[0.76,1046],[0.9,1318]].forEach(([offset,frequency])=>{
     const osc=audioContext.createOscillator(), gain=audioContext.createGain();
-    osc.type="sine"; osc.frequency.value=i?880:660;
-    gain.gain.setValueAtTime(0.0001,now+offset); gain.gain.exponentialRampToValueAtTime(0.16,now+offset+0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.16);
-    osc.connect(gain);gain.connect(audioContext.destination);osc.start(now+offset);osc.stop(now+offset+0.18);
+    const start=now+offset,duration=0.11;
+    osc.type="sine"; osc.frequency.value=frequency;
+    gain.gain.setValueAtTime(0.0001,start); gain.gain.exponentialRampToValueAtTime(0.16,start+0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+    osc.connect(gain);gain.connect(audioContext.destination);osc.start(start);osc.stop(start+duration);
   });
 }
 async function enableSound() {
@@ -127,15 +141,21 @@ async function enableSound() {
 }
 async function sendRequest() {
   const hands=[...document.querySelectorAll('input[name="hand"]:checked')].map(i=>i.value);
-  if(!selectedCell||!hands.length)return;
+  const collectorName=(activeRole==="Collector"?$("collectorName").value:$("curatorCollectorName").value).trim();
+  if(!selectedCell||!collectorName||!hands.length)return;
   $("sendRequest").disabled=true;
   try {
-    await addDoc(collection(db,"requests"),{sender:activeRole,cell:selectedCell,hands,createdAt:serverTimestamp(),confirmedAt:null,confirmedBy:null,senderUid:userId});
+    await addDoc(collection(db,"requests"),{sender:activeRole,cell:selectedCell,hands,collectorName,createdAt:serverTimestamp(),confirmedAt:null,confirmedBy:null,senderUid:userId});
     toast(`Đã gửi yêu cầu Cell ${String(selectedCell).padStart(2,"0")}.`);
     selectedCell=null;
     document.querySelectorAll(".cell-button").forEach(b=>b.classList.remove("selected"));
     document.querySelectorAll('input[name="hand"]').forEach(i=>i.checked=false);
     $("requestPanel").classList.add("hidden");
+    if(activeRole==="Collector")$("collectorCellSelect").value="";
+    else {
+      $("curatorCollectorName").value="";
+      $("curatorNamePanel").classList.add("hidden");
+    }
   } catch(e) {console.error(e);toast("Gửi thất bại. Kiểm tra cấu hình Firebase.");}
   finally {updateSendButton();}
 }
@@ -179,6 +199,17 @@ $("backHome").addEventListener("click",()=>{activeRole=null;showScreen(homeScree
 $("backHomeCuli").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
 $("homeButton").addEventListener("click",e=>{e.preventDefault();activeRole=null;showScreen(homeScreen);});
 document.querySelectorAll('input[name="hand"]').forEach(i=>i.addEventListener("change",updateSendButton));
+$("collectorName").addEventListener("input",()=>{
+  const hasName=Boolean($("collectorName").value.trim());
+  $("collectorPicker").classList.toggle("hidden",!hasName);
+  if(!hasName){$("collectorCellSelect").value="";selectedCell=null;$("requestPanel").classList.add("hidden");}
+  updateSendButton();
+});
+$("collectorCellSelect").addEventListener("change",event=>{
+  if(event.target.value)chooseCell(Number(event.target.value));
+  else {selectedCell=null;$("requestPanel").classList.add("hidden");updateSendButton();}
+});
+$("curatorCollectorName").addEventListener("input",updateSendButton);
 $("sendRequest").addEventListener("click",sendRequest);
 $("enableSound").addEventListener("click",enableSound);
 init();
