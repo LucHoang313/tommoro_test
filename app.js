@@ -9,7 +9,7 @@ const firebaseConfig = {
 };
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDocs, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 
 const $ = (id) => document.getElementById(id);
@@ -299,6 +299,28 @@ async function deleteRequest(id) {
   try { await deleteDoc(doc(db,"requests",id)); toast("Đã xóa thông báo."); }
   catch(e){console.error(e);toast("Không thể xóa thông báo. Kiểm tra kết nối hoặc quyền Firestore.");}
 }
+async function deleteAllRequests() {
+  if(!db){toast("Firebase chưa sẵn sàng.");return;}
+  if(!window.confirm("Bạn có chắc muốn xóa TẤT CẢ thông báo? Thao tác này không thể hoàn tác."))return;
+  const button=$("deleteAllRequests");
+  button.disabled=true;
+  try {
+    const snapshot=await getDocs(collection(db,"requests"));
+    if(snapshot.empty){
+      toast("Không có thông báo để xóa.");
+      return;
+    }
+    const batch=writeBatch(db);
+    snapshot.docs.forEach(requestDoc=>batch.delete(requestDoc.ref));
+    await batch.commit();
+    toast(`Đã xóa ${snapshot.size} thông báo.`);
+  } catch(e){
+    console.error(e);
+    toast("Không thể xóa tất cả thông báo. Kiểm tra quyền Firestore.");
+  } finally {
+    button.disabled=false;
+  }
+}
 function playAlert() {
   if(!soundEnabled||!audioContext)return;
   const now=audioContext.currentTime;
@@ -465,5 +487,6 @@ $("sendRequest").addEventListener("click",sendRequest);
 $("saveAssignments").addEventListener("click",saveAssignments);
 $("enableSound").addEventListener("click",enableSound);
 $("enableNotifications").addEventListener("click",enableNotifications);
+$("deleteAllRequests").addEventListener("click",deleteAllRequests);
 updateNotificationStatus();
 init();
