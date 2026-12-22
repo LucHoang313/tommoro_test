@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101827" />
-  <title>Cell Dispatch</title>
+  <title>Rảnh Rỗi Ngồi Nghịch</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,15 +13,14 @@
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#" id="homeButton"><span class="brand-mark">C</span><span>CELL<span class="brand-light"> DISPATCH</span></span></a>
+      <a class="brand" href="#" id="homeButton"><span class="brand-mark">C</span><span> Lực<span class="brand-light"> Hoàg</span></span></a>
       <div class="connection"><span class="pulse"></span><span id="connectionText">Đang kết nối...</span></div>
     </header>
 
     <section id="homeScreen" class="screen">
       <div class="hero">
-        <div class="eyebrow">WORKSPACE · CELL COORDINATION</div>
-        <h1>Bạn là <span>ai?</span></h1>
-        <p>Chọn vai trò để bắt đầu điều phối công việc.</p>
+        <div class="eyebrow">Mấy ông Hàn làm ăn như cức=)))</div>
+        <h1>Làm gì <span>chọn đi</span></h1>
       </div>
       <div class="role-grid">
         <button class="role-card collector-card" data-role="Collector">
@@ -36,8 +35,12 @@
           <span class="role-icon">♢</span><span class="role-name">Culi <small>(Thịnh)</small></span>
           <span class="role-desc">Nhận và xác nhận thông báo</span><span class="role-arrow">→</span>
         </button>
+        <button class="role-card admin-card" data-role="Admin">
+          <span class="role-icon">⚙</span><span class="role-name">Admin</span>
+          <span class="role-desc">Sắp xếp Collector vào từng Cell</span><span class="role-arrow">→</span>
+        </button>
       </div>
-      <p class="home-note">Các thiết bị được đồng bộ thông qua Firebase.</p>
+      <p class="home-note">Chúc các con vợ ăn no ngủ kỹ ỉa khỏe:)))</p>
     </section>
 
     <section id="senderScreen" class="screen hidden">
@@ -51,17 +54,15 @@
       </div>
       <div id="collectorPicker" class="panel hidden">
         <div class="panel-title"><span>02</span><div><h3>Lựa chọn Cell của bạn</h3><p>Chọn một Cell để tiếp tục</p></div></div>
-        <select id="collectorCellSelect" class="text-input">
-          <option value="">Chọn Cell</option>
-        </select>
+        <div class="cell-grid" id="collectorCells"></div>
+      </div>
+      <div id="curatorPersonPicker" class="panel hidden">
+        <div class="panel-title"><span>01</span><div><h3>Chọn Curator gửi yêu cầu</h3><p>Chọn tên Curator trước khi chọn Cell</p></div></div>
+        <div class="cell-grid curator-grid" id="curatorPersonGrid"></div>
       </div>
       <div id="curatorPicker" class="panel hidden">
-        <div class="panel-title"><span>01</span><div><h3>Danh sách 15 Cell</h3><p>Chọn một Cell bất kỳ để gửi yêu cầu</p></div></div>
+        <div class="panel-title"><span>02</span><div><h3>Danh sách 15 Cell</h3><p>Chọn Cell có tên Collector phụ trách</p></div></div>
         <div class="cell-grid" id="curatorCells"></div>
-      </div>
-      <div id="curatorNamePanel" class="panel hidden">
-        <div class="panel-title"><span>02</span><div><h3>Nhập tên Collector</h3><p>Nhập tên Collector phụ trách yêu cầu này</p></div></div>
-        <input id="curatorCollectorName" class="text-input" type="text" maxlength="80" autocomplete="off" placeholder="Tên Collector" />
       </div>
       <div id="requestPanel" class="panel hidden">
         <div class="panel-title"><span>03</span><div><h3>Chọn vị trí</h3><p id="selectedCellLabel">Cell 01</p></div></div>
@@ -84,8 +85,14 @@
         <button class="ghost-button" id="backHomeCuli">← Đổi vai trò</button>
       </div>
       <div class="culi-toolbar">
-        <div class="sound-status"><span class="sound-dot"></span><span id="soundStatus">Âm thanh chưa được bật</span></div>
-        <button class="sound-button" id="enableSound">♫ Bật âm thanh cảnh báo</button>
+        <div class="alert-controls">
+          <div class="sound-status"><span class="sound-dot"></span><span id="soundStatus">Âm thanh chưa được bật</span></div>
+          <div class="notification-status"><span class="notification-dot"></span><span id="notificationStatus">Thông báo trình duyệt chưa được bật</span></div>
+        </div>
+        <div class="alert-buttons">
+          <button class="sound-button" id="enableSound">♫ Bật âm thanh cảnh báo</button>
+          <button class="sound-button" id="enableNotifications">🔔 Bật thông báo trình duyệt</button>
+        </div>
       </div>
       <div class="stats-row">
         <div class="stat-card"><small>CHƯA XÁC NHẬN</small><strong id="pendingCount">0</strong></div>
@@ -98,7 +105,24 @@
       </div>
     </section>
 
-    <footer> CELL DISPATCH <span>·</span> SIMPLE TEAM COORDINATION</footer>
+    <section id="adminScreen" class="screen hidden">
+      <div class="page-heading">
+        <div><div class="eyebrow">ADMIN WORKSPACE</div><h2>Phân công Collector</h2><p>Sắp xếp tên Collector cho 15 Cell.</p></div>
+        <button class="ghost-button" id="backHomeAdmin">← Đổi vai trò</button>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>⚙</span><div><h3>Danh sách phân công Collector</h3><p>Tên sẽ hiển thị cùng số Cell cho Collector và Curator</p></div></div>
+        <div id="adminAssignmentGrid" class="assignment-grid"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>☷</span><div><h3>Danh sách Curator</h3><p>Mỗi Curator có tên hiển thị để Curator gửi yêu cầu</p></div></div>
+        <div id="adminCuratorGrid" class="assignment-grid"></div>
+        <button class="primary-button" id="saveAssignments">Lưu phân công <span>→</span></button>
+        <p class="form-hint" id="assignmentHint">Thông tin được đồng bộ với tất cả thiết bị.</p>
+      </div>
+    </section>
+
+    <footer> CÓ LÒNG THÌ DONATE MÌNH <span>·</span> 1231032002<span>·</span> TECHCOMBANK</footer>
   </main>
   <div id="toast" class="toast"></div>
   <script type="module" src="app.js"></script>

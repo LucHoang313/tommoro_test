@@ -9,21 +9,46 @@ const firebaseConfig = {
 };
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 
 const $ = (id) => document.getElementById(id);
-const homeScreen = $("homeScreen"), senderScreen = $("senderScreen"), culiScreen = $("culiScreen");
+const homeScreen = $("homeScreen"), senderScreen = $("senderScreen"), culiScreen = $("culiScreen"), adminScreen = $("adminScreen");
 const cells = Array.from({length:15}, (_,i)=>i+1);
 let db, userId = null, activeRole = null, selectedCell = null, unsubscribe = null;
 let knownIds = new Set(), firstSnapshot = true, audioContext = null, soundEnabled = false, latestRequests = [];
+let notificationsEnabled = false;
+let collectorAssignments = {}, curatorAssignments = {}, unsubscribeAssignments = null, unsubscribeCurators = null;
+let selectedCurator = null;
+const curatorIds=Array.from({length:15},(_,i)=>i+1);
+
+function saveAssignmentsLocally(assignments) {
+  try { localStorage.setItem("collectorAssignments",JSON.stringify(assignments)); }
+  catch(e) { console.warn("Không thể lưu phân công vào localStorage.",e); }
+}
+function saveCuratorsLocally(curators) {
+  try { localStorage.setItem("curatorAssignments",JSON.stringify(curators)); }
+  catch(e) { console.warn("Không thể lưu danh sách Curator.",e); }
+}
+function loadLocalAssignments() {
+  try {
+    const saved=JSON.parse(localStorage.getItem("collectorAssignments")||"{}");
+    cells.forEach(n=>{
+      if(typeof saved[n]=="string")collectorAssignments[n]=saved[n].trim();
+    });
+    const savedCurators=JSON.parse(localStorage.getItem("curatorAssignments")||"{}");
+    curatorIds.forEach(n=>{
+      if(typeof savedCurators[n]=="string")curatorAssignments[n]=savedCurators[n].trim();
+    });
+  } catch(e) { console.warn("Không thể đọc phân công local.",e); }
+}
 
 function toast(message) {
   const el = $("toast"); el.textContent = message; el.classList.add("show");
   clearTimeout(toast.timer); toast.timer = setTimeout(()=>el.classList.remove("show"),2600);
 }
 function showScreen(screen) {
-  [homeScreen,senderScreen,culiScreen].forEach(s=>s.classList.add("hidden"));
+  [homeScreen,senderScreen,culiScreen,adminScreen].forEach(s=>s.classList.add("hidden"));
   screen.classList.remove("hidden");
 }
 function makeCells(containerId, onPick) {
@@ -37,45 +62,201 @@ function chooseCell(n, button) {
   selectedCell=n;
   document.querySelectorAll(".cell-button").forEach(b=>b.classList.remove("selected"));
   if(button)button.classList.add("selected");
-  $("selectedCellLabel").textContent=`Cell ${String(n).padStart(2,"0")}`;
-  if(activeRole==="Curator")$("curatorNamePanel").classList.remove("hidden");
+  const assignment=collectorAssignments[n];
+  $("selectedCellLabel").textContent=assignment?`Cell ${String(n).padStart(2,"0")} · ${assignment}`:`Cell ${String(n).padStart(2,"0")}`;
   $("requestPanel").classList.remove("hidden");
   document.querySelectorAll('input[name="hand"]').forEach(i=>i.checked=false);
   updateSendButton();
-  (activeRole==="Curator"?$("curatorNamePanel"):$("requestPanel")).scrollIntoView({behavior:"smooth",block:"nearest"});
+  $("requestPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 function updateSendButton() {
   const count=document.querySelectorAll('input[name="hand"]:checked').length;
-  const name=activeRole==="Collector"?$("collectorName").value.trim():$("curatorCollectorName").value.trim();
+  const collectorName=activeRole==="Collector"?(collectorAssignments[selectedCell]||"").trim():((collectorAssignments[selectedCell]||"").trim());
+  const name=activeRole==="Curator"?selectedCurator&&collectorName:collectorName;
   $("sendRequest").disabled=!selectedCell||!name||count===0;
   $("sendHint").textContent=count?"Sẵn sàng gửi yêu cầu.":"Chọn ít nhất một vị trí để gửi.";
 }
 function enterRole(role) {
-  activeRole=role; selectedCell=null;
+  activeRole=role; selectedCell=null; selectedCurator=null;
+  if(role==="Admin") {
+    const password=window.prompt("Nhập mật khẩu Admin:");
+    if(password!=="1234") {
+      activeRole=null;
+      toast("Mật khẩu Admin không đúng.");
+      return;
+    }
+  }
   if(role==="Culi") {
     showScreen(culiScreen);
+    return;
+  }
+  if(role==="Admin") {
+    showScreen(adminScreen);
+    renderAdminAssignments();
     return;
   }
   showScreen(senderScreen);
   $("senderTitle").textContent=role==="Collector"?"Lựa chọn Cell của bạn":"Điều phối Cell";
   $("senderEyebrow").textContent=role.toUpperCase()+" WORKSPACE";
-  $("senderSubtitle").textContent=role==="Collector"?"Nhập tên, chọn một Cell và vị trí cần hỗ trợ.":"Chọn một trong 15 Cell, sau đó nhập tên Collector.";
+  $("senderSubtitle").textContent=role==="Collector"?"Chọn một Cell đã được phân công và vị trí cần hỗ trợ.":"Chọn tên Curator rồi chọn Cell có Collector phụ trách.";
   $("collectorPicker").classList.toggle("hidden",role!=="Collector");
   $("curatorPicker").classList.toggle("hidden",role!=="Curator");
-  $("collectorNamePanel").classList.toggle("hidden",role!=="Collector");
-  $("curatorNamePanel").classList.add("hidden");
+  $("curatorPersonPicker").classList.toggle("hidden",role!=="Curator");
+  $("collectorNamePanel").classList.add("hidden");
   $("requestPanel").classList.add("hidden");
-  $("collectorName").value="";
-  $("collectorCellSelect").value="";
-  $("curatorCollectorName").value="";
   if(role==="Collector") {
-    $("collectorPicker").classList.add("hidden");
-    const select=$("collectorCellSelect");
-    select.innerHTML='<option value="">Chọn Cell</option>';
-    cells.forEach(n=>{const option=document.createElement("option");option.value=n;option.textContent=`Cell ${String(n).padStart(2,"0")}`;select.appendChild(option);});
-  } else makeCells("curatorCells",(n,b)=>chooseCell(n,b));
+    $("collectorPicker").classList.remove("hidden");
+    renderCollectorCellGrid();
+  } else {
+    renderCuratorPersonGrid();
+    renderCuratorCellGrid();
+  }
   updateSendButton();
   renderSenderRecent(latestRequests);
+}
+function renderCollectorCellGrid() {
+  const grid=$("collectorCells");
+  if(!grid)return;
+  grid.innerHTML="";
+  cells.forEach(n=>{
+    const name=(collectorAssignments[n]||"").trim();
+    const button=document.createElement("button");
+    button.className="cell-button";
+    button.disabled=!name;
+    button.innerHTML=name?`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`:`<b>Cell ${String(n).padStart(2,"0")}</b><small>Chưa phân công</small>`;
+    button.addEventListener("click",()=>chooseCell(n,button));
+    grid.appendChild(button);
+  });
+}
+function renderCuratorPersonGrid() {
+  const grid=$("curatorPersonGrid");
+  if(!grid)return;
+  grid.innerHTML="";
+  curatorIds.forEach(n=>{
+    const name=(curatorAssignments[n]||"").trim();
+    const button=document.createElement("button");
+    button.className="cell-button curator-button";
+    button.disabled=!name;
+    button.innerHTML=name?`<b>Curator ${n}</b><small>${escapeHtml(name)}</small>`:`<b>Curator ${n}</b><small>Chưa nhập tên</small>`;
+    button.addEventListener("click",()=>{
+      selectedCurator=name;
+      grid.querySelectorAll(".curator-button").forEach(b=>b.classList.remove("selected"));
+      button.classList.add("selected");
+      selectedCell=null;
+      $("requestPanel").classList.add("hidden");
+      renderCuratorCellGrid();
+      updateSendButton();
+    });
+    grid.appendChild(button);
+  });
+}
+function renderCuratorCellGrid() {
+  const grid=$("curatorCells");
+  if(!grid)return;
+  grid.innerHTML="";
+  cells.forEach(n=>{
+    const name=(collectorAssignments[n]||"").trim();
+    const button=document.createElement("button");
+    button.className="cell-button";
+    button.disabled=!name||!selectedCurator;
+    button.innerHTML=name?`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`:`<b>Cell ${String(n).padStart(2,"0")}</b><small>Chưa phân công</small>`;
+    button.addEventListener("click",()=>chooseCell(n,button));
+    grid.appendChild(button);
+  });
+}
+function renderAdminAssignments() {
+  const grid=$("adminAssignmentGrid");
+  if(!grid)return;
+  grid.innerHTML=cells.map(n=>`
+    <label class="assignment-row">
+      <span>Cell ${String(n).padStart(2,"0")}</span>
+      <input class="text-input assignment-name" data-cell="${n}" type="text" maxlength="80" value="${escapeHtml(collectorAssignments[n]||"")}" placeholder="Tên Collector" autocomplete="off">
+    </label>`).join("");
+  const curatorGrid=$("adminCuratorGrid");
+  if(curatorGrid)curatorGrid.innerHTML=curatorIds.map(n=>`
+    <label class="assignment-row">
+      <span>Curator ${n}</span>
+      <input class="text-input curator-name" data-curator="${n}" type="text" maxlength="80" value="${escapeHtml(curatorAssignments[n]||"")}" placeholder="Tên Curator" autocomplete="off">
+    </label>`).join("");
+}
+async function saveAssignments() {
+  if(!db){toast("Firebase chưa sẵn sàng.");return;}
+  const inputs=[...document.querySelectorAll(".assignment-name")];
+  const curatorInputs=[...document.querySelectorAll(".curator-name")];
+  const $button=$("saveAssignments");
+  $button.disabled=true;
+  try {
+    inputs.forEach(input=>{
+      const cell=Number(input.dataset.cell);
+      collectorAssignments[cell]=input.value.trim();
+    });
+    curatorInputs.forEach(input=>{
+      const curator=Number(input.dataset.curator);
+      curatorAssignments[curator]=input.value.trim();
+    });
+    saveAssignmentsLocally(collectorAssignments);
+    saveCuratorsLocally(curatorAssignments);
+    renderAdminAssignments();
+    await Promise.all([...inputs.map(input=>{
+      const cell=Number(input.dataset.cell);
+      const name=input.value.trim();
+      return setDoc(doc(db,"assignments",String(cell)),{cell,name,updatedAt:serverTimestamp()});
+    }),...curatorInputs.map(input=>{
+      const curator=Number(input.dataset.curator);
+      const name=input.value.trim();
+      return setDoc(doc(db,"curators",String(curator)),{curator,name,updatedAt:serverTimestamp()});
+    })]);
+    $("assignmentHint").textContent="Đã lưu và đồng bộ phân công.";
+    toast("Đã lưu phân công Collector.");
+  } catch(e) {
+    console.error(e);
+    $("assignmentHint").textContent="Không thể lưu. Kiểm tra quyền Firestore.";
+    toast("Lưu phân công thất bại.");
+  } finally {$button.disabled=false;}
+}
+function subscribeAssignments() {
+  if(unsubscribeAssignments)unsubscribeAssignments();
+  unsubscribeAssignments=onSnapshot(collection(db,"assignments"),snapshot=>{
+    if(!snapshot.empty)collectorAssignments={};
+    snapshot.docs.forEach(d=>{
+      const data=d.data();
+      if(data.cell>=1&&data.cell<=15)collectorAssignments[data.cell]=data.name||"";
+    });
+    saveAssignmentsLocally(collectorAssignments);
+    if(activeRole==="Collector") {
+      renderCollectorCellGrid();
+      if(selectedCell) {
+        const name=collectorAssignments[selectedCell]||"";
+        if(!name){selectedCell=null;$("requestPanel").classList.add("hidden");}
+        else chooseCell(selectedCell);
+      }
+    }
+    if(activeRole==="Curator"){
+      renderCuratorPersonGrid();
+      renderCuratorCellGrid();
+    }
+    if(activeRole==="Admin")renderAdminAssignments();
+  },error=>{
+    console.error(error);toast("Không thể đồng bộ phân công Collector.");
+  });
+}
+function subscribeCurators() {
+  if(unsubscribeCurators)unsubscribeCurators();
+  unsubscribeCurators=onSnapshot(collection(db,"curators"),snapshot=>{
+    if(!snapshot.empty)curatorAssignments={};
+    snapshot.docs.forEach(d=>{
+      const data=d.data();
+      if(data.curator>=1&&data.curator<=15)curatorAssignments[data.curator]=data.name||"";
+    });
+    saveCuratorsLocally(curatorAssignments);
+    if(activeRole==="Curator"){
+      renderCuratorPersonGrid();
+      renderCuratorCellGrid();
+    }
+    if(activeRole==="Admin")renderAdminAssignments();
+  },error=>{
+    console.error(error);toast("Không thể đồng bộ danh sách Curator.");
+  });
 }
 function formatTime(timestamp) {
   if(!timestamp) return "Vừa gửi";
@@ -84,7 +265,7 @@ function formatTime(timestamp) {
 }
 function renderSenderRecent(items) {
   const own=items.filter(x=>x.sender===activeRole).slice(0,5);
-  $("senderRecent").innerHTML=own.length?own.map(x=>`<div class="mini-item"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}${x.collectorName?` · ${escapeHtml(x.collectorName)}`:""}</span><small>${formatTime(x.createdAt)}</small></div>`).join(""):'<div class="empty-state">Chưa có thông báo nào.</div>';
+  $("senderRecent").innerHTML=own.length?own.map(x=>`<div class="mini-item"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}${x.collectorName?` · ${escapeHtml(x.collectorName)}`:""}${x.curatorName?` · ${escapeHtml(x.curatorName)}`:""}</span><small>${formatTime(x.createdAt)}</small></div>`).join(""):'<div class="empty-state">Chưa có thông báo nào.</div>';
 }
 function renderNotifications(items) {
   const pending=items.filter(x=>!x.confirmedAt).length, done=items.length-pending;
@@ -96,6 +277,7 @@ function renderNotifications(items) {
       <div>
         <div class="notice-top"><span class="notice-role ${x.sender==='Curator'?'curator':''}">${escapeHtml(x.sender||"Không rõ")}</span><span class="notice-cell">Cell ${String(x.cell).padStart(2,"0")}</span></div>
         ${x.collectorName?`<div class="notice-person">Collector: ${escapeHtml(x.collectorName)}</div>`:""}
+        ${x.curatorName?`<div class="notice-person">Curator: ${escapeHtml(x.curatorName)}</div>`:""}
         <div class="notice-hands">${(x.hands||[]).map(escapeHtml).join(" + ")}</div>
         <div class="notice-time">Gửi lúc ${formatTime(x.createdAt)}${x.confirmedAt?` · Xác nhận lúc ${formatTime(x.confirmedAt)}`:""}</div>
       </div>
@@ -151,21 +333,80 @@ async function enableSound() {
     playAlert();
   } catch(e){toast("Trình duyệt chưa cho phép phát âm thanh.");}
 }
+function updateNotificationStatus() {
+  if(!("Notification" in window)) {
+    notificationsEnabled=false;
+    $("notificationStatus").textContent="Trình duyệt không hỗ trợ thông báo";
+    $("enableNotifications").disabled=true;
+    $("enableNotifications").textContent="Thông báo không được hỗ trợ";
+    return;
+  }
+  if(Notification.permission==="granted") {
+    notificationsEnabled=true;
+    $("notificationStatus").textContent="Thông báo trình duyệt đã bật";
+    $("notificationStatus").previousElementSibling.classList.add("enabled");
+    $("enableNotifications").textContent="✓ Đã bật thông báo";
+  } else if(Notification.permission==="denied") {
+    notificationsEnabled=false;
+    $("notificationStatus").textContent="Thông báo bị chặn trong trình duyệt";
+    $("enableNotifications").textContent="Kiểm tra quyền thông báo";
+  } else {
+    notificationsEnabled=false;
+    $("notificationStatus").textContent="Thông báo trình duyệt chưa được bật";
+    $("enableNotifications").textContent="🔔 Bật thông báo trình duyệt";
+  }
+}
+async function enableNotifications() {
+  if(!("Notification" in window)) {
+    toast("Trình duyệt này không hỗ trợ Notification API.");
+    return;
+  }
+  try {
+    const permission=await Notification.requestPermission();
+    updateNotificationStatus();
+    if(permission==="granted") {
+      toast("Đã bật thông báo đẩy trên trình duyệt.");
+      new Notification("Cell Dispatch",{
+        body:"Thông báo trình duyệt đã sẵn sàng.",
+        tag:"cell-dispatch-ready"
+      });
+    } else if(permission==="denied") {
+      toast("Bạn đã chặn thông báo. Hãy bật lại trong cài đặt trình duyệt.");
+    } else {
+      toast("Chưa cấp quyền thông báo.");
+    }
+  } catch(e) {
+    console.error(e);
+    toast("Không thể bật thông báo trình duyệt.");
+  }
+}
+function showBrowserNotification(item) {
+  if(!notificationsEnabled||Notification.permission!=="granted"||activeRole!=="Culi")return;
+  const collector=item.collectorName?` · Collector: ${item.collectorName}`:"";
+  const curator=item.curatorName?` · Curator: ${item.curatorName}`:"";
+  const hands=(item.hands||[]).join(" + ");
+  const notification=new Notification(`Yêu cầu mới - Cell ${String(item.cell).padStart(2,"0")}`,{
+    body:`${hands}${collector}${curator}`,
+    tag:`request-${item.id}`,
+    requireInteraction:true
+  });
+  notification.onclick=()=>{window.focus();notification.close();};
+}
 async function sendRequest() {
   const hands=[...document.querySelectorAll('input[name="hand"]:checked')].map(i=>i.value);
-  const collectorName=(activeRole==="Collector"?$("collectorName").value:$("curatorCollectorName").value).trim();
+  const collectorName=(collectorAssignments[selectedCell]||"").trim();
+  const curatorName=activeRole==="Curator"?(selectedCurator||"").trim():null;
   if(!selectedCell||!collectorName||!hands.length)return;
+  if(activeRole==="Curator"&&!curatorName)return;
   $("sendRequest").disabled=true;
   try {
-    await addDoc(collection(db,"requests"),{sender:activeRole,cell:selectedCell,hands,collectorName,createdAt:serverTimestamp(),confirmedAt:null,confirmedBy:null,senderUid:userId});
+    await addDoc(collection(db,"requests"),{sender:activeRole,cell:selectedCell,hands,collectorName,curatorName,createdAt:serverTimestamp(),confirmedAt:null,confirmedBy:null,senderUid:userId});
     toast(`Đã gửi yêu cầu Cell ${String(selectedCell).padStart(2,"0")}.`);
     document.querySelectorAll('input[name="hand"]').forEach(i=>i.checked=false);
     if(activeRole==="Curator") {
       selectedCell=null;
       document.querySelectorAll(".cell-button").forEach(b=>b.classList.remove("selected"));
       $("requestPanel").classList.add("hidden");
-      $("curatorCollectorName").value="";
-      $("curatorNamePanel").classList.add("hidden");
     }
   } catch(e) {console.error(e);toast("Gửi thất bại. Kiểm tra cấu hình Firebase.");}
   finally {updateSendButton();}
@@ -179,7 +420,13 @@ function subscribeRequests() {
       snapshot.docChanges().forEach(change=>{
         if(change.type==="added"&&!knownIds.has(change.doc.id)) {
           const item=change.doc.data();
-          if(item.senderUid!==userId){playAlert();if(activeRole==="Culi")toast(`Yêu cầu mới: Cell ${String(item.cell).padStart(2,"0")}`);}
+          if(item.senderUid!==userId){
+            playAlert();
+            if(activeRole==="Culi"){
+              toast(`Yêu cầu mới: Cell ${String(item.cell).padStart(2,"0")}`);
+              showBrowserNotification({id:change.doc.id,...item});
+            }
+          }
         }
       });
     }
@@ -193,6 +440,7 @@ function subscribeRequests() {
   });
 }
 async function init() {
+  loadLocalAssignments();
   try {
     if(firebaseConfig.apiKey==="YOUR_API_KEY") {
       $("connectionText").textContent="Chưa cấu hình Firebase";
@@ -203,24 +451,19 @@ async function init() {
     const auth=getAuth(app);const credential=await signInAnonymously(auth);userId=credential.user.uid;
     $("connectionText").textContent="Đã kết nối";
     subscribeRequests();
+    subscribeAssignments();
+    subscribeCurators();
   } catch(e){console.error(e);$("connectionText").textContent="Chưa kết nối";toast("Kết nối Firebase thất bại. Kiểm tra cấu hình và Anonymous Auth.");}
 }
 document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>enterRole(b.dataset.role)));
 $("backHome").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
 $("backHomeCuli").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
+$("backHomeAdmin").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
 $("homeButton").addEventListener("click",e=>{e.preventDefault();activeRole=null;showScreen(homeScreen);});
 document.querySelectorAll('input[name="hand"]').forEach(i=>i.addEventListener("change",updateSendButton));
-$("collectorName").addEventListener("input",()=>{
-  const hasName=Boolean($("collectorName").value.trim());
-  $("collectorPicker").classList.toggle("hidden",!hasName);
-  if(!hasName){$("collectorCellSelect").value="";selectedCell=null;$("requestPanel").classList.add("hidden");}
-  updateSendButton();
-});
-$("collectorCellSelect").addEventListener("change",event=>{
-  if(event.target.value)chooseCell(Number(event.target.value));
-  else {selectedCell=null;$("requestPanel").classList.add("hidden");updateSendButton();}
-});
-$("curatorCollectorName").addEventListener("input",updateSendButton);
 $("sendRequest").addEventListener("click",sendRequest);
+$("saveAssignments").addEventListener("click",saveAssignments);
 $("enableSound").addEventListener("click",enableSound);
+$("enableNotifications").addEventListener("click",enableNotifications);
+updateNotificationStatus();
 init();

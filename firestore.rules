@@ -20,5 +20,25 @@ service cloud.firestore {
         && request.resource.data.confirmedBy == 'Culi (Thịnh)';
       allow delete: if request.auth != null;
     }
+    match /assignments/{cellId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.cell is int
+        && request.resource.data.cell >= 1
+        && request.resource.data.cell <= 15
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      allow delete: if request.auth != null;
+    }
+    match /curators/{curatorId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.curator is int
+        && request.resource.data.curator >= 1
+        && request.resource.data.curator <= 15
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      allow delete: if request.auth != null;
+    }
   }
 }
