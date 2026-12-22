@@ -17,6 +17,7 @@ const homeScreen = $("homeScreen"), senderScreen = $("senderScreen"), culiScreen
 const cells = Array.from({length:15}, (_,i)=>i+1);
 let db, userId = null, activeRole = null, selectedCell = null, unsubscribe = null;
 let knownIds = new Set(), firstSnapshot = true, audioContext = null, soundEnabled = false, latestRequests = [];
+const soundPreferenceKey = "culiSoundEnabled";
 let notificationsEnabled = false;
 let collectorAssignments = {}, curatorAssignments = {}, unsubscribeAssignments = null, unsubscribeCurators = null;
 let selectedCurator = null;
@@ -88,6 +89,7 @@ function enterRole(role) {
   }
   if(role==="Culi") {
     showScreen(culiScreen);
+    void restoreSoundPreference();
     return;
   }
   if(role==="Admin") {
@@ -321,8 +323,13 @@ async function deleteAllRequests() {
     button.disabled=false;
   }
 }
-function playAlert() {
+async function playAlert() {
   if(!soundEnabled||!audioContext)return;
+  if(audioContext.state!=="running") {
+    try { await audioContext.resume(); }
+    catch(e) { console.warn("Không thể tiếp tục phát âm thanh cảnh báo.",e); return; }
+  }
+  if(audioContext.state!=="running")return;
   const now=audioContext.currentTime;
   const duration=2.8;
   const hum=audioContext.createOscillator(), humGain=audioContext.createGain();
@@ -348,12 +355,44 @@ function playAlert() {
 async function enableSound() {
   try {
     const AudioCtx=window.AudioContext||window.webkitAudioContext;
-    audioContext=new AudioCtx(); await audioContext.resume(); soundEnabled=true;
+    if(!AudioCtx)throw new Error("Trình duyệt không hỗ trợ Web Audio API.");
+    if(!audioContext)audioContext=new AudioCtx();
+    await audioContext.resume();
+    if(audioContext.state!=="running")throw new Error("AudioContext chưa sẵn sàng.");
+    soundEnabled=true;
     $("soundStatus").textContent="Âm thanh cảnh báo đã bật";
     $("soundStatus").previousElementSibling.classList.add("enabled");
     $("enableSound").textContent="♫ Đã bật âm thanh";
-    playAlert();
-  } catch(e){toast("Trình duyệt chưa cho phép phát âm thanh.");}
+    try { localStorage.setItem(soundPreferenceKey,"true"); }
+    catch(e) { console.error("Không thể đồng bộ trạng thái âm thanh giữa các tab.",e); }
+    await playAlert();
+  } catch(e){console.error(e);toast("Trình duyệt chưa cho phép phát âm thanh.");}
+}
+async function restoreSoundPreference() {
+  if(activeRole!=="Culi")return;
+  try {
+    if(localStorage.getItem(soundPreferenceKey)!=="true")return;
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtx)throw new Error("Trình duyệt không hỗ trợ Web Audio API.");
+    if(!audioContext)audioContext=new AudioCtx();
+    await audioContext.resume();
+    if(audioContext.state!=="running") {
+      soundEnabled=false;
+      $("soundStatus").textContent="Bấm để bật âm thanh trong tab này";
+      $("soundStatus").previousElementSibling.classList.remove("enabled");
+      $("enableSound").textContent="♫ Bật âm thanh cảnh báo";
+      return;
+    }
+    soundEnabled=true;
+    $("soundStatus").textContent="Âm thanh cảnh báo đã bật";
+    $("soundStatus").previousElementSibling.classList.add("enabled");
+    $("enableSound").textContent="♫ Đã bật âm thanh";
+  } catch(e) {
+    console.warn("Không thể bật âm thanh tự động trong tab này.",e);
+    soundEnabled=false;
+    $("soundStatus").textContent="Bấm để bật âm thanh trong tab này";
+    $("soundStatus").previousElementSibling.classList.remove("enabled");
+  }
 }
 function updateNotificationStatus() {
   if(!("Notification" in window)) {
@@ -442,11 +481,13 @@ function subscribeRequests() {
       snapshot.docChanges().forEach(change=>{
         if(change.type==="added"&&!knownIds.has(change.doc.id)) {
           const item=change.doc.data();
-          if(item.senderUid!==userId){
-            playAlert();
+          if(item.senderUid!==userId||activeRole==="Culi"){
             if(activeRole==="Culi"){
+              void playAlert();
               toast(`Yêu cầu mới: Cell ${String(item.cell).padStart(2,"0")}`);
               showBrowserNotification({id:change.doc.id,...item});
+            } else {
+              void playAlert();
             }
           }
         }
@@ -488,5 +529,9 @@ $("saveAssignments").addEventListener("click",saveAssignments);
 $("enableSound").addEventListener("click",enableSound);
 $("enableNotifications").addEventListener("click",enableNotifications);
 $("deleteAllRequests").addEventListener("click",deleteAllRequests);
+window.addEventListener("storage",event=>{
+  if(event.key===soundPreferenceKey&&event.newValue==="true")void restoreSoundPreference();
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void restoreSoundPreference();});
 updateNotificationStatus();
 init();
