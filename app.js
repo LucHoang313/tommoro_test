@@ -14,15 +14,15 @@ import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/1
 
 const $ = (id) => document.getElementById(id);
 const homeScreen = $("homeScreen"), senderScreen = $("senderScreen"), culiScreen = $("culiScreen"), adminScreen = $("adminScreen");
-const cells = Array.from({length:15}, (_,i)=>i+1);
+let cells = [];
 let db, userId = null, activeRole = null, selectedCell = null, unsubscribe = null;
 let knownIds = new Set(), firstSnapshot = true, audioContext = null, soundEnabled = false, latestRequests = [];
 const soundPreferenceKey = "culiSoundEnabled";
 let notificationsEnabled = false;
 let collectorAssignments = {}, curatorAssignments = {}, unsubscribeAssignments = null, unsubscribeCurators = null;
 let selectedCurator = null;
-const curatorIds=Array.from({length:15},(_,i)=>i+1);
 let curatorImages=[];
+let assignmentsLoaded=false;
 
 function saveAssignmentsLocally(assignments) {
   try { localStorage.setItem("collectorAssignments",JSON.stringify(assignments)); }
@@ -32,15 +32,26 @@ function saveCuratorsLocally(curators) {
   try { localStorage.setItem("curatorAssignments",JSON.stringify(curators)); }
   catch(e) { console.warn("Không thể lưu danh sách Curator.",e); }
 }
+function refreshCells() {
+  cells=Object.keys(collectorAssignments)
+    .map(Number)
+    .filter(cell=>Number.isSafeInteger(cell)&&cell>=1&&(collectorAssignments[cell]||"").trim())
+    .sort((a,b)=>a-b);
+}
+function nextCellNumber() {
+  return Math.max(0,...cells)+1;
+}
 function loadLocalAssignments() {
   try {
     const saved=JSON.parse(localStorage.getItem("collectorAssignments")||"{}");
-    cells.forEach(n=>{
-      if(typeof saved[n]=="string")collectorAssignments[n]=saved[n].trim();
+    Object.entries(saved).forEach(([cell,name])=>{
+      const number=Number(cell);
+      if(Number.isSafeInteger(number)&&number>=1&&typeof name==="string")collectorAssignments[number]=name.trim();
     });
+    refreshCells();
     const savedCurators=JSON.parse(localStorage.getItem("curatorAssignments")||"{}");
-    curatorIds.forEach(n=>{
-      if(typeof savedCurators[n]=="string")curatorAssignments[n]=savedCurators[n].trim();
+    Object.entries(savedCurators).forEach(([id,name])=>{
+      if(typeof name==="string"&&name.trim())curatorAssignments[id]=name.trim();
     });
   } catch(e) { console.warn("Không thể đọc phân công local.",e); }
 }
@@ -48,6 +59,29 @@ function loadLocalAssignments() {
 function toast(message) {
   const el = $("toast"); el.textContent = message; el.classList.add("show");
   clearTimeout(toast.timer); toast.timer = setTimeout(()=>el.classList.remove("show"),2600);
+}
+let adminNoticeResolver=null;
+function showAdminNotice(message,confirmation=false) {
+  const modal=$("adminNoticeModal");
+  if(adminNoticeResolver)closeAdminNotice(false);
+  $("adminNoticeTitle").textContent=confirmation?"Xác nhận thao tác":"Thông báo Admin";
+  $("adminNoticeMessage").textContent=message;
+  $("adminNoticeIcon").textContent=confirmation?"?":"✓";
+  $("cancelAdminNotice").classList.toggle("hidden",!confirmation);
+  $("confirmAdminNotice").textContent=confirmation?"Xác nhận":"Đóng";
+  $("adminNoticeModal").setAttribute("role",confirmation?"alertdialog":"dialog");
+  $("adminNoticeModal").querySelector(".admin-notice-actions").classList.toggle("single",!confirmation);
+  modal.classList.remove("hidden");
+  if(!confirmation)return;
+  return new Promise(resolve=>{adminNoticeResolver=resolve;});
+}
+function closeAdminNotice(accepted=false) {
+  $("adminNoticeModal").classList.add("hidden");
+  if(adminNoticeResolver){
+    const resolve=adminNoticeResolver;
+    adminNoticeResolver=null;
+    resolve(accepted);
+  }
 }
 function showScreen(screen) {
   [homeScreen,senderScreen,culiScreen,adminScreen].forEach(s=>s.classList.add("hidden"));
@@ -112,8 +146,9 @@ function submitAdminPassword(event) {
   $("adminPassword").select();
 }
 function enterRole(role) {
-  activeRole=role; selectedCell=null; selectedCurator=null;
-  if(role==="Admin") {openAdminPasswordModal();return;}
+  selectedCell=null; selectedCurator=null;
+  if(role==="Admin") {activeRole=null;openAdminPasswordModal();return;}
+  activeRole=role;
   if(role==="Culi") {
     showScreen(culiScreen);
     void restoreSoundPreference();
@@ -151,24 +186,25 @@ function renderCollectorCellGrid() {
   grid.innerHTML="";
   cells.forEach(n=>{
     const name=(collectorAssignments[n]||"").trim();
+    if(!name)return;
     const button=document.createElement("button");
     button.className="cell-button";
-    button.disabled=!name;
-    button.innerHTML=name?`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`:`<b>Cell ${String(n).padStart(2,"0")}</b><small>Chưa phân công</small>`;
+    button.innerHTML=`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`;
     button.addEventListener("click",()=>{resetCuratorDetails();chooseCell(n,button);});
     grid.appendChild(button);
   });
+  if(!grid.children.length)grid.innerHTML='<div class="empty-state">Chưa có Collector nào được thêm.</div>';
 }
 function renderCuratorPersonGrid() {
   const grid=$("curatorPersonGrid");
   if(!grid)return;
   grid.innerHTML="";
-  curatorIds.forEach(n=>{
-    const name=(curatorAssignments[n]||"").trim();
+  Object.entries(curatorAssignments).forEach(([,value])=>{
+    const name=(value||"").trim();
+    if(!name)return;
     const button=document.createElement("button");
     button.className="cell-button curator-button";
-    button.disabled=!name;
-    button.innerHTML=name?`<b>Curator ${n}</b><small>${escapeHtml(name)}</small>`:`<b>Curator ${n}</b><small>Chưa nhập tên</small>`;
+    button.innerHTML=`<b>${escapeHtml(name)}</b>`;
     button.addEventListener("click",()=>{
       selectedCurator=name;
       grid.querySelectorAll(".curator-button").forEach(b=>b.classList.remove("selected"));
@@ -180,6 +216,7 @@ function renderCuratorPersonGrid() {
     });
     grid.appendChild(button);
   });
+  if(!grid.children.length)grid.innerHTML='<div class="empty-state">Chưa có Curator nào được thêm.</div>';
 }
 function renderCuratorCellGrid() {
   const grid=$("curatorCells");
@@ -187,28 +224,37 @@ function renderCuratorCellGrid() {
   grid.innerHTML="";
   cells.forEach(n=>{
     const name=(collectorAssignments[n]||"").trim();
+    if(!name)return;
     const button=document.createElement("button");
     button.className="cell-button";
-    button.disabled=!name||!selectedCurator;
-    button.innerHTML=name?`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`:`<b>Cell ${String(n).padStart(2,"0")}</b><small>Chưa phân công</small>`;
+    button.disabled=!selectedCurator;
+    button.innerHTML=`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`;
     button.addEventListener("click",()=>{resetCuratorDetails();chooseCell(n,button);});
     grid.appendChild(button);
   });
+  if(!grid.children.length)grid.innerHTML='<div class="empty-state">Chưa có Collector nào được phân công.</div>';
 }
 function renderAdminAssignments() {
   const grid=$("adminAssignmentGrid");
   if(!grid)return;
-  grid.innerHTML=cells.map(n=>`
+  const assignedCells=cells.filter(n=>(collectorAssignments[n]||"").trim());
+  grid.innerHTML=assignedCells.length?assignedCells.map(n=>`
     <label class="assignment-row">
       <span>Cell ${String(n).padStart(2,"0")}</span>
       <input class="text-input assignment-name" data-cell="${n}" type="text" maxlength="80" value="${escapeHtml(collectorAssignments[n]||"")}" placeholder="Tên Collector" autocomplete="off">
-    </label>`).join("");
+      <button class="remove-entry-button" type="button" data-remove-cell="${n}" aria-label="Xóa Collector Cell ${n}">×</button>
+    </label>`).join(""):'<div class="empty-state">Chưa có Collector nào được thêm.</div>';
   const curatorGrid=$("adminCuratorGrid");
-  if(curatorGrid)curatorGrid.innerHTML=curatorIds.map(n=>`
+  const assignedCurators=Object.entries(curatorAssignments).filter(([,name])=>typeof name==="string"&&name.trim());
+  if(curatorGrid)curatorGrid.innerHTML=assignedCurators.length?assignedCurators.map(([id,name])=>`
     <label class="assignment-row">
-      <span>Curator ${n}</span>
-      <input class="text-input curator-name" data-curator="${n}" type="text" maxlength="80" value="${escapeHtml(curatorAssignments[n]||"")}" placeholder="Tên Curator" autocomplete="off">
-    </label>`).join("");
+      <span>Curator</span>
+      <input class="text-input curator-name" data-curator-id="${escapeHtml(id)}" type="text" maxlength="80" value="${escapeHtml(name)}" placeholder="Tên Curator" autocomplete="off">
+      <button class="remove-entry-button" type="button" data-remove-curator="${escapeHtml(id)}" aria-label="Xóa Curator">×</button>
+    </label>`).join(""):'<div class="empty-state">Chưa có Curator nào được thêm.</div>';
+  $("addCollector").disabled=!assignmentsLoaded;
+  grid.querySelectorAll("[data-remove-cell]").forEach(button=>button.addEventListener("click",()=>removeCollector(Number(button.dataset.removeCell))));
+  curatorGrid.querySelectorAll("[data-remove-curator]").forEach(button=>button.addEventListener("click",()=>removeCurator(button.dataset.removeCurator)));
 }
 async function saveAssignments() {
   if(!db){toast("Firebase chưa sẵn sàng.");return;}
@@ -222,38 +268,97 @@ async function saveAssignments() {
       collectorAssignments[cell]=input.value.trim();
     });
     curatorInputs.forEach(input=>{
-      const curator=Number(input.dataset.curator);
-      curatorAssignments[curator]=input.value.trim();
+      const curatorId=input.dataset.curatorId;
+      curatorAssignments[curatorId]=input.value.trim();
     });
+    refreshCells();
     saveAssignmentsLocally(collectorAssignments);
     saveCuratorsLocally(curatorAssignments);
-    renderAdminAssignments();
     await Promise.all([...inputs.map(input=>{
       const cell=Number(input.dataset.cell);
       const name=input.value.trim();
       return setDoc(doc(db,"assignments",String(cell)),{cell,name,updatedAt:serverTimestamp()});
     }),...curatorInputs.map(input=>{
-      const curator=Number(input.dataset.curator);
+      const curatorId=input.dataset.curatorId;
       const name=input.value.trim();
-      return setDoc(doc(db,"curators",String(curator)),{curator,name,updatedAt:serverTimestamp()});
+      return updateDoc(doc(db,"curators",curatorId),{name,updatedAt:serverTimestamp()});
     })]);
+    renderAdminAssignments();
     $("assignmentHint").textContent="Đã lưu và đồng bộ phân công.";
-    toast("Đã lưu phân công Collector.");
+    toast("Đã lưu thay đổi danh sách.");
   } catch(e) {
     console.error(e);
     $("assignmentHint").textContent="Không thể lưu. Kiểm tra quyền Firestore.";
     toast("Lưu phân công thất bại.");
   } finally {$button.disabled=false;}
 }
+async function addCollector() {
+  if(!db){toast("Firebase chưa sẵn sàng.");return;}
+  if(!assignmentsLoaded){toast("Đang tải danh sách Cell. Vui lòng thử lại.");return;}
+  const cell=nextCellNumber();
+  const name=$("newCollectorName").value.trim();
+  if(!name){toast("Nhập tên Collector trước khi thêm.");$("newCollectorName").focus();return;}
+  const button=$("addCollector");
+  button.disabled=true;
+  try {
+    await setDoc(doc(db,"assignments",String(cell)),{cell,name,updatedAt:serverTimestamp()});
+    $("newCollectorName").value="";
+  } catch(e) {
+    console.error(e);
+    toast("Không thể thêm Collector. Kiểm tra quyền Firestore.");
+  } finally {button.disabled=false;}
+}
+async function addCurator() {
+  if(!db){toast("Firebase chưa sẵn sàng.");return;}
+  const name=$("newCuratorName").value.trim();
+  if(!name){toast("Nhập tên Curator trước khi thêm.");$("newCuratorName").focus();return;}
+  if(Object.values(curatorAssignments).some(existing=>existing.trim().toLocaleLowerCase()===name.toLocaleLowerCase())){
+    toast("Curator này đã có trong danh sách.");
+    return;
+  }
+  const button=$("addCurator");
+  button.disabled=true;
+  try {
+    await addDoc(collection(db,"curators"),{name,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    $("newCuratorName").value="";
+  } catch(e) {
+    console.error(e);
+    toast("Không thể thêm Curator. Kiểm tra quyền Firestore.");
+  } finally {button.disabled=false;}
+}
+async function removeCollector(cell) {
+  if(!await showAdminNotice(`Xóa Collector đang được phân công tại Cell ${String(cell).padStart(2,"0")}?`,true))return;
+  try {
+    await deleteDoc(doc(db,"assignments",String(cell)));
+  } catch(e) {
+    console.error(e);
+    toast("Không thể xóa Collector. Kiểm tra quyền Firestore.");
+  }
+}
+async function removeCurator(id) {
+  if(!await showAdminNotice("Xóa Curator này khỏi danh sách?",true))return;
+  try {
+    await deleteDoc(doc(db,"curators",id));
+  } catch(e) {
+    console.error(e);
+    toast("Không thể xóa Curator. Kiểm tra quyền Firestore.");
+  }
+}
 function subscribeAssignments() {
   if(unsubscribeAssignments)unsubscribeAssignments();
   unsubscribeAssignments=onSnapshot(collection(db,"assignments"),snapshot=>{
-    if(!snapshot.empty)collectorAssignments={};
+    collectorAssignments={};
     snapshot.docs.forEach(d=>{
       const data=d.data();
-      if(data.cell>=1&&data.cell<=15)collectorAssignments[data.cell]=data.name||"";
+      if(Number.isSafeInteger(data.cell)&&data.cell>=1)collectorAssignments[data.cell]=data.name||"";
     });
+    assignmentsLoaded=true;
+    refreshCells();
     saveAssignmentsLocally(collectorAssignments);
+    if(selectedCell&&!collectorAssignments[selectedCell]){
+      selectedCell=null;
+      $("requestPanel").classList.add("hidden");
+    }
     if(activeRole==="Collector") {
       renderCollectorCellGrid();
       if(selectedCell) {
@@ -274,12 +379,17 @@ function subscribeAssignments() {
 function subscribeCurators() {
   if(unsubscribeCurators)unsubscribeCurators();
   unsubscribeCurators=onSnapshot(collection(db,"curators"),snapshot=>{
-    if(!snapshot.empty)curatorAssignments={};
+    curatorAssignments={};
     snapshot.docs.forEach(d=>{
       const data=d.data();
-      if(data.curator>=1&&data.curator<=15)curatorAssignments[data.curator]=data.name||"";
+      if(typeof data.name==="string"&&data.name.trim())curatorAssignments[d.id]=data.name.trim();
     });
     saveCuratorsLocally(curatorAssignments);
+    if(selectedCurator&&!Object.values(curatorAssignments).includes(selectedCurator)){
+      selectedCurator=null;
+      selectedCell=null;
+      $("requestPanel").classList.add("hidden");
+    }
     if(activeRole==="Curator"){
       renderCuratorPersonGrid();
       renderCuratorCellGrid();
@@ -685,8 +795,16 @@ $("cancelAdminPassword").addEventListener("click",closeAdminPasswordModal);
 $("adminPasswordModal").addEventListener("click",event=>{
   if(event.target==="adminPasswordModal")closeAdminPasswordModal();
 });
+$("closeAdminNotice").addEventListener("click",()=>closeAdminNotice(false));
+$("cancelAdminNotice").addEventListener("click",()=>closeAdminNotice(false));
+$("confirmAdminNotice").addEventListener("click",()=>closeAdminNotice(true));
+$("adminNoticeModal").addEventListener("click",event=>{
+  if(event.target==="adminNoticeModal")closeAdminNotice(false);
+});
 document.addEventListener("keydown",event=>{
-  if(event.key==="Escape"&&!$("adminPasswordModal").classList.contains("hidden"))closeAdminPasswordModal();
+  if(event.key!=="Escape")return;
+  if(!$("adminNoticeModal").classList.contains("hidden"))closeAdminNotice(false);
+  else if(!$("adminPasswordModal").classList.contains("hidden"))closeAdminPasswordModal();
 });
 $("backHome").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
 $("backHomeCuli").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
@@ -695,6 +813,10 @@ $("homeButton").addEventListener("click",e=>{e.preventDefault();activeRole=null;
 document.querySelectorAll('input[name="hand"]').forEach(i=>i.addEventListener("change",updateSendButton));
 $("sendRequest").addEventListener("click",sendRequest);
 $("curatorImages").addEventListener("change",handleCuratorImages);
+$("addCollector").addEventListener("click",addCollector);
+$("addCurator").addEventListener("click",addCurator);
+$("newCollectorName").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addCollector();}});
+$("newCuratorName").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addCurator();}});
 $("saveAssignments").addEventListener("click",saveAssignments);
 $("enableSound").addEventListener("click",enableSound);
 $("enableNotifications").addEventListener("click",enableNotifications);

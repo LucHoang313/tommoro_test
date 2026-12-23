@@ -29,7 +29,7 @@
         </button>
         <button class="role-card curator-card" data-role="Curator">
           <span class="role-icon">▤</span><span class="role-name">Curator</span>
-          <span class="role-desc">Điều phối nhanh 15 Cell</span><span class="role-arrow">→</span>
+          <span class="role-desc">Điều phối nhanh các Cell</span><span class="role-arrow">→</span>
         </button>
         <button class="role-card culi-card" data-role="Culi">
           <span class="role-icon">♢</span><span class="role-name">Culi <small>(Thịnh)</small></span>
@@ -37,7 +37,7 @@
         </button>
         <button class="role-card admin-card" data-role="Admin">
           <span class="role-icon">⚙</span><span class="role-name">Admin</span>
-          <span class="role-desc">Sắp xếp Collector và Curator vào từng Cell</span><span class="role-arrow">→</span>
+          <span class="role-desc">Quản lý Collector, Curator và Cell</span><span class="role-arrow">→</span>
         </button>
       </div>
       <p class="home-note">Chúc các con vợ ăn no ngủ kỹ ỉa khỏe:)))</p>
@@ -61,7 +61,7 @@
         <div class="cell-grid curator-grid" id="curatorPersonGrid"></div>
       </div>
       <div id="curatorPicker" class="panel hidden">
-        <div class="panel-title"><span>02</span><div><h3>Danh sách 15 Cell</h3><p>Chọn Cell có tên Collector phụ trách</p></div></div>
+        <div class="panel-title"><span>02</span><div>        <h3>Danh sách Cell</h3><p>Chọn Cell có tên Collector phụ trách</p></div></div>
         <div class="cell-grid" id="curatorCells"></div>
       </div>
       <div id="requestPanel" class="panel hidden">
@@ -126,17 +126,25 @@
 
     <section id="adminScreen" class="screen hidden">
       <div class="page-heading">
-        <div><div class="eyebrow">ADMIN WORKSPACE</div><h2>Phân công Collector</h2><p>Sắp xếp tên Collector cho 15 Cell.</p></div>
+        <div><div class="eyebrow">ADMIN WORKSPACE</div><h2>Quản lý danh sách</h2><p>Thêm Collector và Curator được phép sử dụng hệ thống.</p></div>
         <button class="ghost-button" id="backHomeAdmin">← Đổi vai trò</button>
       </div>
       <div class="panel">
-        <div class="panel-title"><span>⚙</span><div><h3>Danh sách phân công Collector</h3><p>Tên sẽ hiển thị cùng số Cell cho Collector và Curator</p></div></div>
+        <div class="panel-title"><span>⚙</span><div><h3>Danh sách Collector và Cell</h3><p>Mỗi Collector được thêm sẽ tạo một Cell mới.</p></div></div>
         <div id="adminAssignmentGrid" class="assignment-grid"></div>
+        <div class="admin-add-row collector-add-row">
+          <input id="newCollectorName" class="text-input" type="text" maxlength="80" placeholder="Tên Collector" autocomplete="off">
+          <button class="add-button" id="addCollector">＋ Thêm Collector</button>
+        </div>
       </div>
       <div class="panel">
-        <div class="panel-title"><span>☷</span><div><h3>Danh sách Curator</h3><p>Mỗi Curator có tên hiển thị để Curator gửi yêu cầu</p></div></div>
+        <div class="panel-title"><span>☷</span><div><h3>Danh sách Curator</h3><p>Chỉ Curator đã thêm mới hiển thị trong danh sách chọn vai trò.</p></div></div>
         <div id="adminCuratorGrid" class="assignment-grid"></div>
-        <button class="primary-button" id="saveAssignments">Lưu phân công <span>→</span></button>
+        <div class="admin-add-row curator-add-row">
+          <input id="newCuratorName" class="text-input" type="text" maxlength="80" placeholder="Tên Curator" autocomplete="off">
+          <button class="add-button" id="addCurator">＋ Thêm Curator</button>
+        </div>
+        <button class="primary-button" id="saveAssignments">Lưu thay đổi <span>→</span></button>
         <p class="form-hint" id="assignmentHint">Thông tin được đồng bộ với tất cả thiết bị.</p>
       </div>
     </section>
@@ -158,6 +166,18 @@
         <button type="submit" class="primary-button">Xác nhận <span>→</span></button>
       </div>
     </form>
+  </div>
+  <div id="adminNoticeModal" class="admin-notice-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="adminNoticeTitle" aria-describedby="adminNoticeMessage">
+    <div class="admin-notice-dialog">
+      <button type="button" id="closeAdminNotice" class="admin-password-close" aria-label="Đóng">×</button>
+      <div id="adminNoticeIcon" class="admin-password-icon">✓</div>
+      <h3 id="adminNoticeTitle">Thông báo Admin</h3>
+      <p id="adminNoticeMessage"></p>
+      <div class="admin-notice-actions">
+        <button type="button" id="cancelAdminNotice" class="ghost-button">Hủy</button>
+        <button type="button" id="confirmAdminNotice" class="primary-button">Đóng</button>
+      </div>
+    </div>
   </div>
   <script type="module" src="app.js"></script>
 </body>
