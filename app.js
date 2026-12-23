@@ -239,53 +239,66 @@ function renderAdminAssignments() {
   if(!grid)return;
   const assignedCells=cells.filter(n=>(collectorAssignments[n]||"").trim());
   grid.innerHTML=assignedCells.length?assignedCells.map(n=>`
-    <label class="assignment-row">
+    <div class="assignment-row">
       <span>Cell ${String(n).padStart(2,"0")}</span>
-      <input class="text-input assignment-name" data-cell="${n}" type="text" maxlength="80" value="${escapeHtml(collectorAssignments[n]||"")}" placeholder="Tên Collector" autocomplete="off">
+      <input class="text-input assignment-name" data-cell="${n}" data-original-name="${escapeHtml(collectorAssignments[n]||"")}" type="text" maxlength="80" value="${escapeHtml(collectorAssignments[n]||"")}" aria-label="Tên Collector Cell ${String(n).padStart(2,"0")}" placeholder="Tên Collector" autocomplete="off">
       <button class="remove-entry-button" type="button" data-remove-cell="${n}" aria-label="Xóa Collector Cell ${n}">×</button>
-    </label>`).join(""):'<div class="empty-state">Chưa có Collector nào được thêm.</div>';
+      <button class="save-entry-button" type="button" data-save-cell="${n}" aria-label="Lưu Collector Cell ${n}" title="Lưu thay đổi" disabled>Lưu</button>
+    </div>`).join(""):'<div class="empty-state">Chưa có Collector nào được thêm.</div>';
   const curatorGrid=$("adminCuratorGrid");
   const assignedCurators=Object.entries(curatorAssignments).filter(([,name])=>typeof name==="string"&&name.trim());
   if(curatorGrid)curatorGrid.innerHTML=assignedCurators.length?assignedCurators.map(([id,name])=>`
-    <label class="assignment-row">
+    <div class="assignment-row">
       <span>Curator</span>
-      <input class="text-input curator-name" data-curator-id="${escapeHtml(id)}" type="text" maxlength="80" value="${escapeHtml(name)}" placeholder="Tên Curator" autocomplete="off">
+      <input class="text-input curator-name" data-curator-id="${escapeHtml(id)}" type="text" maxlength="80" value="${escapeHtml(name)}" aria-label="Tên Curator ${escapeHtml(name)}" placeholder="Tên Curator" autocomplete="off">
       <button class="remove-entry-button" type="button" data-remove-curator="${escapeHtml(id)}" aria-label="Xóa Curator">×</button>
-    </label>`).join(""):'<div class="empty-state">Chưa có Curator nào được thêm.</div>';
+    </div>`).join(""):'<div class="empty-state">Chưa có Curator nào được thêm.</div>';
   $("addCollector").disabled=!assignmentsLoaded;
+  grid.querySelectorAll(".assignment-name").forEach(input=>{
+    const saveButton=grid.querySelector(`[data-save-cell="${input.dataset.cell}"]`);
+    input.addEventListener("input",()=>{saveButton.disabled=input.value.trim()===input.dataset.originalName;});
+    saveButton.addEventListener("click",()=>saveCollectorAssignment(Number(input.dataset.cell),input,saveButton));
+  });
   grid.querySelectorAll("[data-remove-cell]").forEach(button=>button.addEventListener("click",()=>removeCollector(Number(button.dataset.removeCell))));
   curatorGrid.querySelectorAll("[data-remove-curator]").forEach(button=>button.addEventListener("click",()=>removeCurator(button.dataset.removeCurator)));
 }
+async function saveCollectorAssignment(cell,input,button) {
+  if(!db){toast("Firebase chưa sẵn sàng.");return;}
+  const name=input.value.trim();
+  if(!name){toast("Tên Collector không được để trống. Dùng nút xóa để xóa mục này.");return;}
+  button.disabled=true;
+  try {
+    await setDoc(doc(db,"assignments",String(cell)),{cell,name,updatedAt:serverTimestamp()});
+    collectorAssignments[cell]=name;
+    refreshCells();
+    saveAssignmentsLocally(collectorAssignments);
+    input.dataset.originalName=name;
+    button.disabled=input.value.trim()===name;
+  } catch(e) {
+    console.error(e);
+    toast("Không thể lưu Collector. Kiểm tra quyền Firestore.");
+    button.disabled=input.value.trim()===input.dataset.originalName;
+  }
+}
 async function saveAssignments() {
   if(!db){toast("Firebase chưa sẵn sàng.");return;}
-  const inputs=[...document.querySelectorAll(".assignment-name")];
   const curatorInputs=[...document.querySelectorAll(".curator-name")];
   const $button=$("saveAssignments");
   $button.disabled=true;
   try {
-    inputs.forEach(input=>{
-      const cell=Number(input.dataset.cell);
-      collectorAssignments[cell]=input.value.trim();
-    });
     curatorInputs.forEach(input=>{
       const curatorId=input.dataset.curatorId;
       curatorAssignments[curatorId]=input.value.trim();
     });
-    refreshCells();
-    saveAssignmentsLocally(collectorAssignments);
     saveCuratorsLocally(curatorAssignments);
-    await Promise.all([...inputs.map(input=>{
-      const cell=Number(input.dataset.cell);
-      const name=input.value.trim();
-      return setDoc(doc(db,"assignments",String(cell)),{cell,name,updatedAt:serverTimestamp()});
-    }),...curatorInputs.map(input=>{
+    await Promise.all(curatorInputs.map(input=>{
       const curatorId=input.dataset.curatorId;
       const name=input.value.trim();
       return updateDoc(doc(db,"curators",curatorId),{name,updatedAt:serverTimestamp()});
-    })]);
+    }));
     renderAdminAssignments();
-    $("assignmentHint").textContent="Đã lưu và đồng bộ phân công.";
-    toast("Đã lưu thay đổi danh sách.");
+    $("assignmentHint").textContent="Đã lưu thay đổi Curator.";
+    toast("Đã lưu thay đổi Curator.");
   } catch(e) {
     console.error(e);
     $("assignmentHint").textContent="Không thể lưu. Kiểm tra quyền Firestore.";

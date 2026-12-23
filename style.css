@@ -10,7 +10,7 @@
 .role-grid{grid-template-columns:repeat(4,1fr)}
 .admin-card{background:linear-gradient(145deg,#463b72,#28233f)}
 .assignment-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.assignment-row{display:grid;grid-template-columns:minmax(0,1fr) 26px;grid-template-rows:auto auto;align-items:center;gap:6px;padding:9px;border:1px solid #ffffff18;border-radius:10px;background:#17263b;color:#bac7d8;font-size:11px;font-weight:700}
+.assignment-row{display:grid;grid-template-columns:minmax(0,1fr) 26px;grid-template-rows:auto auto auto;align-items:center;gap:6px;padding:9px;border:1px solid #ffffff18;border-radius:10px;background:#17263b;color:#bac7d8;font-size:11px;font-weight:700}
 .assignment-row>span{grid-column:1;grid-row:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .assignment-row .text-input{grid-column:1/-1;grid-row:2;min-width:0;padding:9px}
 .admin-add-row{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(180px,1fr) auto;gap:10px;margin-top:16px}
@@ -20,6 +20,8 @@
 .add-button{padding:0 15px;white-space:nowrap}
 .add-button:disabled{opacity:.5;cursor:not-allowed}
 .remove-entry-button{grid-column:2;grid-row:1;width:26px;height:26px;padding:0;border-color:#8a4b55;background:#49252d;color:#ffc0c5;font-size:18px}
+.save-entry-button{grid-column:1/-1;grid-row:3;min-height:30px;border:1px solid #4b8a76;border-radius:7px;background:#1c493c;color:#a7ebce;font:700 10px "Be Vietnam Pro",sans-serif;cursor:pointer}
+.save-entry-button:disabled{opacity:.4;cursor:not-allowed}
 .assignment-grid .empty-state{grid-column:1/-1;padding:18px 10px}
 .cell-button small{display:block;margin-top:4px;font-size:9px;color:#9fb0c5;font-weight:500}
 .cell-button:disabled{opacity:.45;cursor:not-allowed}
@@ -32,6 +34,7 @@
   .assignment-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .assignment-row{padding:6px;gap:5px;font-size:9px}
   .assignment-row .text-input{padding:7px 5px;font-size:10px}
+  .save-entry-button{min-height:27px;font-size:9px}
   .admin-add-row,.curator-add-row{grid-template-columns:1fr}
   .add-button{min-height:42px}
 }
