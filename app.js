@@ -22,6 +22,7 @@ let notificationsEnabled = false;
 let collectorAssignments = {}, curatorAssignments = {}, unsubscribeAssignments = null, unsubscribeCurators = null;
 let selectedCurator = null;
 const curatorIds=Array.from({length:15},(_,i)=>i+1);
+let curatorImages=[];
 
 function saveAssignmentsLocally(assignments) {
   try { localStorage.setItem("collectorAssignments",JSON.stringify(assignments)); }
@@ -66,6 +67,11 @@ function chooseCell(n, button) {
   const assignment=collectorAssignments[n];
   $("selectedCellLabel").textContent=assignment?`Cell ${String(n).padStart(2,"0")} · ${assignment}`:`Cell ${String(n).padStart(2,"0")}`;
   $("requestPanel").classList.remove("hidden");
+  if(activeRole==="Curator"){
+    $("curatorDetails").classList.remove("hidden");
+  }else{
+    $("curatorDetails").classList.add("hidden");
+  }
   document.querySelectorAll('input[name="hand"]').forEach(i=>i.checked=false);
   updateSendButton();
   $("requestPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -106,6 +112,8 @@ function enterRole(role) {
   $("curatorPersonPicker").classList.toggle("hidden",role!=="Curator");
   $("collectorNamePanel").classList.add("hidden");
   $("requestPanel").classList.add("hidden");
+  $("curatorDetails").classList.add("hidden");
+  resetCuratorDetails();
   if(role==="Collector") {
     $("collectorPicker").classList.remove("hidden");
     renderCollectorCellGrid();
@@ -126,7 +134,7 @@ function renderCollectorCellGrid() {
     button.className="cell-button";
     button.disabled=!name;
     button.innerHTML=name?`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`:`<b>Cell ${String(n).padStart(2,"0")}</b><small>Chưa phân công</small>`;
-    button.addEventListener("click",()=>chooseCell(n,button));
+    button.addEventListener("click",()=>{resetCuratorDetails();chooseCell(n,button);});
     grid.appendChild(button);
   });
 }
@@ -162,7 +170,7 @@ function renderCuratorCellGrid() {
     button.className="cell-button";
     button.disabled=!name||!selectedCurator;
     button.innerHTML=name?`<b>Cell ${String(n).padStart(2,"0")}</b><small>${escapeHtml(name)}</small>`:`<b>Cell ${String(n).padStart(2,"0")}</b><small>Chưa phân công</small>`;
-    button.addEventListener("click",()=>chooseCell(n,button));
+    button.addEventListener("click",()=>{resetCuratorDetails();chooseCell(n,button);});
     grid.appendChild(button);
   });
 }
@@ -267,7 +275,10 @@ function formatTime(timestamp) {
 }
 function renderSenderRecent(items) {
   const own=items.filter(x=>x.sender===activeRole).slice(0,5);
-  $("senderRecent").innerHTML=own.length?own.map(x=>`<div class="mini-item"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}${x.collectorName?` · ${escapeHtml(x.collectorName)}`:""}${x.curatorName?` · ${escapeHtml(x.curatorName)}`:""}</span><small>${formatTime(x.createdAt)}</small></div>`).join(""):'<div class="empty-state">Chưa có thông báo nào.</div>';
+  $("senderRecent").innerHTML=own.length?own.map(x=>{
+    const imageCount=Array.isArray(x.images)?x.images.length:0;
+    return `<div class="mini-item"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}${x.collectorName?` · ${escapeHtml(x.collectorName)}`:""}${x.curatorName?` · ${escapeHtml(x.curatorName)}`:""}${x.note?` · ${escapeHtml(x.note)}`:""}${imageCount?` · ${imageCount} ảnh`: ""}</span><small>${formatTime(x.createdAt)}</small></div>`;
+  }).join(""):'<div class="empty-state">Chưa có thông báo nào.</div>';
 }
 function renderNotifications(items) {
   const pending=items.filter(x=>!x.confirmedAt).length, done=items.length-pending;
@@ -281,6 +292,8 @@ function renderNotifications(items) {
         ${x.collectorName?`<div class="notice-person">Collector: ${escapeHtml(x.collectorName)}</div>`:""}
         ${x.curatorName?`<div class="notice-person">Curator: ${escapeHtml(x.curatorName)}</div>`:""}
         <div class="notice-hands">${(x.hands||[]).map(escapeHtml).join(" + ")}</div>
+        ${x.note?`<div class="notice-note"><b>Ghi chú:</b> ${escapeHtml(x.note)}</div>`:""}
+        ${Array.isArray(x.images)&&x.images.length?`<div class="notice-images">${x.images.map((image,index)=>`<button class="notice-image-button" type="button" data-image="${escapeHtml(image.dataUrl)}" aria-label="Xem ảnh ${index+1}"><img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name||`Ảnh ${index+1}`)}"></button>`).join("")}</div>`:""}
         <div class="notice-time">Gửi lúc ${formatTime(x.createdAt)}${x.confirmedAt?` · Xác nhận lúc ${formatTime(x.confirmedAt)}`:""}</div>
       </div>
       <div class="notice-actions">
@@ -290,6 +303,7 @@ function renderNotifications(items) {
     </article>`).join("");
   list.querySelectorAll("[data-confirm]").forEach(button=>button.addEventListener("click",()=>confirmRequest(button.dataset.confirm)));
   list.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteRequest(button.dataset.delete)));
+  list.querySelectorAll("[data-image]").forEach(button=>button.addEventListener("click",()=>openImagePreview(button.dataset.image)));
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function confirmRequest(id) {
@@ -445,26 +459,108 @@ function showBrowserNotification(item) {
   if(!notificationsEnabled||Notification.permission!=="granted"||activeRole!=="Culi")return;
   const collector=item.collectorName?` · Collector: ${item.collectorName}`:"";
   const curator=item.curatorName?` · Curator: ${item.curatorName}`:"";
+  const note=item.note?` · Ghi chú: ${item.note}`:"";
+  const imageCount=Array.isArray(item.images)&&item.images.length?` · ${item.images.length} ảnh`:"";
   const hands=(item.hands||[]).join(" + ");
   const notification=new Notification(`Yêu cầu mới - Cell ${String(item.cell).padStart(2,"0")}`,{
-    body:`${hands}${collector}${curator}`,
+    body:`${hands}${collector}${curator}${note}${imageCount}`,
     tag:`request-${item.id}`,
     requireInteraction:true
   });
   notification.onclick=()=>{window.focus();notification.close();};
 }
+function resetCuratorDetails() {
+  if($("curatorNote"))$("curatorNote").value="";
+  if($("curatorImages"))$("curatorImages").value="";
+  curatorImages=[];
+  renderImagePreview();
+}
+function renderImagePreview() {
+  const preview=$("imagePreview");
+  const count=$("imageCount");
+  if(!preview||!count)return;
+  count.textContent=`${curatorImages.length}/5`;
+  preview.innerHTML=curatorImages.map((image,index)=>`
+    <div class="image-preview-item">
+      <img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name||`Ảnh ${index+1}`)}">
+      <button type="button" data-remove-image="${index}" aria-label="Xóa ảnh ${index+1}">×</button>
+    </div>`).join("");
+  preview.querySelectorAll("[data-remove-image]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      curatorImages.splice(Number(button.dataset.removeImage),1);
+      renderImagePreview();
+    });
+  });
+}
+function compressImage(file) {
+  return new Promise((resolve,reject)=>{
+    if(!file.type.startsWith("image/")){reject(new Error("Tệp không phải hình ảnh."));return;}
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error("Không thể đọc hình ảnh."));
+    reader.onload=()=>{
+      const image=new Image();
+      image.onerror=()=>reject(new Error("Không thể xử lý hình ảnh."));
+      image.onload=()=>{
+        const maxSize=900;
+        const scale=Math.min(1,maxSize/Math.max(image.width,image.height));
+        const canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(image.width*scale));
+        canvas.height=Math.max(1,Math.round(image.height*scale));
+        const context=canvas.getContext("2d");
+        context.drawImage(image,0,0,canvas.width,canvas.height);
+        resolve({name:file.name,dataUrl:canvas.toDataURL("image/jpeg",0.72)});
+      };
+      image.src=reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+async function handleCuratorImages(event) {
+  const files=[...event.target.files];
+  if(!files.length)return;
+  const available=5-curatorImages.length;
+  if(available<=0){
+    toast("Chỉ được đính kèm tối đa 5 ảnh.");
+    event.target.value="";
+    return;
+  }
+  const selected=files.slice(0,available);
+  if(files.length>available)toast("Chỉ thêm tối đa 5 ảnh.");
+  try {
+    const compressed=await Promise.all(selected.map(compressImage));
+    curatorImages.push(...compressed);
+    renderImagePreview();
+  } catch(e){
+    console.error(e);
+    toast("Một số tệp không phải hình ảnh hợp lệ.");
+  } finally {
+    event.target.value="";
+  }
+}
+function openImagePreview(dataUrl) {
+  const existing=document.querySelector(".image-modal");
+  if(existing)existing.remove();
+  const modal=document.createElement("div");
+  modal.className="image-modal";
+  modal.innerHTML=`<button type="button" class="image-modal-close" aria-label="Đóng">×</button><img src="${escapeHtml(dataUrl)}" alt="Hình ảnh đính kèm">`;
+  document.body.appendChild(modal);
+  modal.addEventListener("click",event=>{if(event.target===modal||event.target.classList.contains("image-modal-close"))modal.remove();});
+}
 async function sendRequest() {
   const hands=[...document.querySelectorAll('input[name="hand"]:checked')].map(i=>i.value);
   const collectorName=(collectorAssignments[selectedCell]||"").trim();
   const curatorName=activeRole==="Curator"?(selectedCurator||"").trim():null;
+  const note=activeRole==="Curator"?($("curatorNote").value.trim()||null):null;
+  const images=activeRole==="Curator"?curatorImages.map(image=>({...image})):[];
   if(!selectedCell||!collectorName||!hands.length)return;
   if(activeRole==="Curator"&&!curatorName)return;
   $("sendRequest").disabled=true;
   try {
-    await addDoc(collection(db,"requests"),{sender:activeRole,cell:selectedCell,hands,collectorName,curatorName,createdAt:serverTimestamp(),confirmedAt:null,confirmedBy:null,senderUid:userId});
+    await addDoc(collection(db,"requests"),{sender:activeRole,cell:selectedCell,hands,collectorName,curatorName,note,images,createdAt:serverTimestamp(),confirmedAt:null,confirmedBy:null,senderUid:userId});
     toast(`Đã gửi yêu cầu Cell ${String(selectedCell).padStart(2,"0")}.`);
     document.querySelectorAll('input[name="hand"]').forEach(i=>i.checked=false);
     if(activeRole==="Curator") {
+      resetCuratorDetails();
       selectedCell=null;
       document.querySelectorAll(".cell-button").forEach(b=>b.classList.remove("selected"));
       $("requestPanel").classList.add("hidden");
@@ -525,6 +621,7 @@ $("backHomeAdmin").addEventListener("click",()=>{activeRole=null;showScreen(home
 $("homeButton").addEventListener("click",e=>{e.preventDefault();activeRole=null;showScreen(homeScreen);});
 document.querySelectorAll('input[name="hand"]').forEach(i=>i.addEventListener("change",updateSendButton));
 $("sendRequest").addEventListener("click",sendRequest);
+$("curatorImages").addEventListener("change",handleCuratorImages);
 $("saveAssignments").addEventListener("click",saveAssignments);
 $("enableSound").addEventListener("click",enableSound);
 $("enableNotifications").addEventListener("click",enableNotifications);

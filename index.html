@@ -70,6 +70,24 @@
           <label class="hand-option"><input type="checkbox" name="hand" value="Tay trái"><span class="hand-symbol">←</span><span><b>Tay trái</b><small>Left hand</small></span><span class="checkmark">✓</span></label>
           <label class="hand-option"><input type="checkbox" name="hand" value="Tay phải"><span class="hand-symbol">→</span><span><b>Tay phải</b><small>Right hand</small></span><span class="checkmark">✓</span></label>
         </div>
+        <div id="curatorDetails" class="curator-details hidden">
+          <label class="detail-field" for="curatorNote">
+            <span>Ghi chú <small>(không bắt buộc)</small></span>
+            <textarea id="curatorNote" class="text-input note-input" maxlength="500" rows="3" placeholder="Nhập ghi chú hoặc yêu cầu cụ thể..."></textarea>
+          </label>
+          <div class="detail-field">
+            <div class="attachment-heading">
+              <span>Đính kèm hình ảnh <small>(không bắt buộc, tối đa 5 ảnh)</small></span>
+              <span id="imageCount" class="image-count">0/5</span>
+            </div>
+            <label class="image-upload" for="curatorImages">
+              <span class="image-upload-icon">＋</span>
+              <span>Chọn hình ảnh</span>
+              <input id="curatorImages" type="file" accept="image/*" multiple>
+            </label>
+            <div id="imagePreview" class="image-preview"></div>
+          </div>
+        </div>
         <button class="primary-button" id="sendRequest" disabled>Gửi thông báo <span>→</span></button>
         <p class="form-hint" id="sendHint">Chọn ít nhất một vị trí để gửi.</p>
       </div>
