@@ -277,7 +277,10 @@ function renderSenderRecent(items) {
   const own=items.filter(x=>x.sender===activeRole).slice(0,5);
   $("senderRecent").innerHTML=own.length?own.map(x=>{
     const imageCount=Array.isArray(x.images)?x.images.length:0;
-    return `<div class="mini-item"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}${x.collectorName?` · ${escapeHtml(x.collectorName)}`:""}${x.curatorName?` · ${escapeHtml(x.curatorName)}`:""}${x.note?` · ${escapeHtml(x.note)}`:""}${imageCount?` · ${imageCount} ảnh`: ""}</span><small>${formatTime(x.createdAt)}</small></div>`;
+    const status=x.confirmedAt
+      ? `<span class="sender-status confirmed">✓ Đã xác nhận${x.confirmedBy?` · ${escapeHtml(x.confirmedBy)}`:""}</span>`
+      : '<span class="sender-status pending">Chờ xác nhận</span>';
+    return `<div class="mini-item ${x.confirmedAt?'confirmed':''}"><span><b>Cell ${String(x.cell).padStart(2,"0")}</b> · ${x.hands.join(", ")}${x.collectorName?` · ${escapeHtml(x.collectorName)}`:""}${x.curatorName?` · ${escapeHtml(x.curatorName)}`:""}${x.note?` · ${escapeHtml(x.note)}`:""}${imageCount?` · ${imageCount} ảnh`: ""}${status}</span><small>${formatTime(x.createdAt)}</small></div>`;
   }).join(""):'<div class="empty-state">Chưa có thông báo nào.</div>';
 }
 function renderNotifications(items) {

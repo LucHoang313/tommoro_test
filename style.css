@@ -25,6 +25,10 @@
 .text-input{display:block;width:100%;border:1px solid #ffffff20;background:#17263b;color:#edf2fa;border-radius:10px;padding:13px 14px;font:400 12px "Be Vietnam Pro",sans-serif;outline:none}.text-input:focus{border-color:#80adf5;box-shadow:0 0 0 3px #80adf51a}.text-input option{background:#17263b;color:#edf2fa}.notice-person{font-size:10px;color:#aabbd1;margin-top:8px}.notice-actions{display:flex;align-items:center;gap:8px}.notice-actions button{white-space:nowrap}.delete-button{border:1px solid #8a4b55;background:#49252d;color:#ffc0c5;border-radius:8px;padding:9px 12px;font:600 10px inherit;font-family:inherit;cursor:pointer}@media(max-width:650px){.notice-actions .confirm-button,.notice-actions .delete-button{width:auto;flex:1}}
 
 .curator-details{display:grid;gap:14px;margin-top:16px}
+.mini-item.confirmed{border-left:3px solid #51c995}
+.sender-status{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:5px;font-size:9px;font-weight:700;white-space:nowrap}
+.sender-status.confirmed{background:#1c493c;color:#a7ebce}
+.sender-status.pending{background:#4b3a22;color:#e5c17f}
 .detail-field{display:grid;gap:8px;font-size:11px;font-weight:700;color:#cbd7e8}
 .detail-field small,.attachment-heading small{color:#8294aa;font-weight:500}
 .note-input{resize:vertical;min-height:82px;line-height:1.5}
