@@ -36,7 +36,7 @@ D. CÁCH SỬ DỤNG
 - Admin chọn vai trò và nhập mật khẩu 0000. Nhập tên Collector rồi bấm Thêm Collector; mỗi Collector mới tự tạo Cell sau số lớn nhất đang dùng. Xóa Cell không đánh số lại các Cell còn lại. Thêm Curator bằng cách nhập tên. Danh sách chỉ hiển thị các mục đã được thêm.
 - Collector chọn vai trò và chọn trực tiếp trên lưới các Cell đã được phân công. Tên Collector hiển thị cùng số Cell.
 - Curator chọn tên của mình trong danh sách, chọn Cell có Collector phụ trách, rồi chọn Tay trái/Tay phải và Gửi.
-- Culi chọn vai trò Culi (Thịnh), bật âm thanh cảnh báo và thông báo trình duyệt. Trạng thái âm thanh được đồng bộ giữa các tab; nếu trình duyệt chặn tự phát, hãy bấm bật âm thanh trong từng tab Culi.
+- Culi chọn vai trò Culi (Thịnh), nhập mật khẩu 0000, rồi bật âm thanh cảnh báo và thông báo trình duyệt. Trạng thái âm thanh được đồng bộ giữa các tab; nếu trình duyệt chặn tự phát, hãy bấm bật âm thanh trong từng tab Culi.
 - Khi có yêu cầu mới, danh sách cập nhật tự động. Culi bấm Xác nhận để đánh dấu đã tiếp nhận hoặc Xóa để xóa thông báo khỏi hệ thống.
 - Nếu đã triển khai Firestore Rules trước đó, hãy dán và Publish lại nội dung file firestore.rules để hỗ trợ Cell động, Curator động và bật quyền xóa.
 

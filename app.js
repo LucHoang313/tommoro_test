@@ -23,6 +23,7 @@ let collectorAssignments = {}, curatorAssignments = {}, unsubscribeAssignments =
 let selectedCurator = null;
 let curatorImages=[];
 let assignmentsLoaded=false;
+let passwordRequiredRole=null;
 
 function saveAssignmentsLocally(assignments) {
   try { localStorage.setItem("collectorAssignments",JSON.stringify(assignments)); }
@@ -117,7 +118,12 @@ function updateSendButton() {
   $("sendRequest").disabled=!selectedCell||!name||count===0;
   $("sendHint").textContent=count?"Sẵn sàng gửi yêu cầu.":"Chọn ít nhất một vị trí để gửi.";
 }
-function openAdminPasswordModal() {
+function openRolePasswordModal(role) {
+  passwordRequiredRole=role;
+  const roleName=role==="Culi"?"Culi":"Admin";
+  $("adminPasswordTitle").textContent=`Xác thực ${roleName}`;
+  $("adminPasswordDescription").textContent=`Nhập mật khẩu để truy cập vai trò ${roleName}.`;
+  $("adminPasswordLabel").textContent=`Mật khẩu ${roleName}`;
   $("adminPasswordModal").classList.remove("hidden");
   $("adminPassword").value="";
   $("adminPasswordError").textContent="";
@@ -127,38 +133,36 @@ function closeAdminPasswordModal() {
   $("adminPasswordModal").classList.add("hidden");
   $("adminPassword").value="";
   $("adminPasswordError").textContent="";
+  passwordRequiredRole=null;
   activeRole=null;
 }
-function authenticateAdminPassword() {
-  if($("adminPassword").value!=="0000")return false;
+function authenticateProtectedRole() {
+  if(!passwordRequiredRole||$("adminPassword").value!=="0000")return false;
+  const role=passwordRequiredRole;
   $("adminPasswordModal").classList.add("hidden");
   $("adminPassword").value="";
   $("adminPasswordError").textContent="";
-  activeRole="Admin";
-  showScreen(adminScreen);
-  renderAdminAssignments();
+  passwordRequiredRole=null;
+  activeRole=role;
+  if(role==="Admin"){
+    showScreen(adminScreen);
+    renderAdminAssignments();
+  }else if(role==="Culi"){
+    showScreen(culiScreen);
+    void restoreSoundPreference();
+  }
   return true;
 }
 function submitAdminPassword(event) {
   event.preventDefault();
-  if(authenticateAdminPassword())return;
-  $("adminPasswordError").textContent="Mật khẩu Admin không đúng.";
+  if(authenticateProtectedRole())return;
+  $("adminPasswordError").textContent="Mật khẩu không đúng.";
   $("adminPassword").select();
 }
 function enterRole(role) {
   selectedCell=null; selectedCurator=null;
-  if(role==="Admin") {activeRole=null;openAdminPasswordModal();return;}
+  if(role==="Admin"||role==="Culi") {activeRole=null;openRolePasswordModal(role);return;}
   activeRole=role;
-  if(role==="Culi") {
-    showScreen(culiScreen);
-    void restoreSoundPreference();
-    return;
-  }
-  if(role==="Admin") {
-    showScreen(adminScreen);
-    renderAdminAssignments();
-    return;
-  }
   showScreen(senderScreen);
   $("senderTitle").textContent=role==="Collector"?"Lựa chọn Cell của bạn":"Điều phối Cell";
   $("senderEyebrow").textContent=role.toUpperCase()+" WORKSPACE";
@@ -801,7 +805,7 @@ async function init() {
 document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>enterRole(b.dataset.role)));
 $("adminPasswordForm").addEventListener("submit",submitAdminPassword);
 $("adminPassword").addEventListener("input",()=>{
-  if($("adminPassword").value==="0000")authenticateAdminPassword();
+  if($("adminPassword").value==="0000")authenticateProtectedRole();
 });
 $("closeAdminPassword").addEventListener("click",closeAdminPasswordModal);
 $("cancelAdminPassword").addEventListener("click",closeAdminPasswordModal);
