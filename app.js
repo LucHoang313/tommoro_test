@@ -95,17 +95,19 @@ function closeAdminPasswordModal() {
   $("adminPasswordError").textContent="";
   activeRole=null;
 }
+function authenticateAdminPassword() {
+  if($("adminPassword").value!=="0000")return false;
+  $("adminPasswordModal").classList.add("hidden");
+  $("adminPassword").value="";
+  $("adminPasswordError").textContent="";
+  activeRole="Admin";
+  showScreen(adminScreen);
+  renderAdminAssignments();
+  return true;
+}
 function submitAdminPassword(event) {
   event.preventDefault();
-  if($("adminPassword").value==="0000") {
-    $("adminPasswordModal").classList.add("hidden");
-    $("adminPassword").value="";
-    $("adminPasswordError").textContent="";
-    activeRole="Admin";
-    showScreen(adminScreen);
-    renderAdminAssignments();
-    return;
-  }
+  if(authenticateAdminPassword())return;
   $("adminPasswordError").textContent="Mật khẩu Admin không đúng.";
   $("adminPassword").select();
 }
@@ -308,14 +310,14 @@ function renderNotifications(items) {
   const list=$("notificationList");
   if(!items.length){list.innerHTML='<div class="empty-state">Chưa có yêu cầu nào được gửi.</div>';return;}
   list.innerHTML=items.map(x=>`
-    <article class="notification-card ${x.confirmedAt?'done':'pending'}">
+    <article class="notification-card ${x.confirmedAt?'done':'pending'}" data-request-id="${escapeHtml(x.id)}">
       <div>
         <div class="notice-top"><span class="notice-role ${x.sender==='Curator'?'curator':''}">${escapeHtml(x.sender||"Không rõ")}</span><span class="notice-cell">Cell ${String(x.cell).padStart(2,"0")}</span></div>
         ${x.collectorName?`<div class="notice-person">Collector: ${escapeHtml(x.collectorName)}</div>`:""}
         ${x.curatorName?`<div class="notice-person">Curator: ${escapeHtml(x.curatorName)}</div>`:""}
         <div class="notice-hands">${(x.hands||[]).map(escapeHtml).join(" + ")}</div>
         ${x.note?`<div class="notice-note"><b>Ghi chú:</b> ${escapeHtml(x.note)}</div>`:""}
-        ${Array.isArray(x.images)&&x.images.length?`<div class="notice-images">${x.images.map((image,index)=>`<button class="notice-image-button" type="button" data-image="${escapeHtml(image.dataUrl)}" aria-label="Xem ảnh ${index+1}"><img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name||`Ảnh ${index+1}`)}"></button>`).join("")}</div>`:""}
+        ${Array.isArray(x.images)&&x.images.length?`<div class="notice-images">${x.images.map((image,index)=>`<button class="notice-image-button" type="button" data-image-index="${index}" aria-label="Xem ảnh ${index+1}"><img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name||`Ảnh ${index+1}`)}"></button>`).join("")}</div>`:""}
         <div class="notice-time">Gửi lúc ${formatTime(x.createdAt)}${x.confirmedAt?` · Xác nhận lúc ${formatTime(x.confirmedAt)}`:""}</div>
       </div>
       <div class="notice-actions">
@@ -325,7 +327,13 @@ function renderNotifications(items) {
     </article>`).join("");
   list.querySelectorAll("[data-confirm]").forEach(button=>button.addEventListener("click",()=>confirmRequest(button.dataset.confirm)));
   list.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteRequest(button.dataset.delete)));
-  list.querySelectorAll("[data-image]").forEach(button=>button.addEventListener("click",()=>openImagePreview(button.dataset.image)));
+  list.querySelectorAll("[data-image-index]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      const card=button.closest("[data-request-id]");
+      const item=items.find(x=>x.id===card.dataset.requestId);
+      if(item&&Array.isArray(item.images))openImagePreview(item.images,Number(button.dataset.imageIndex));
+    });
+  });
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function confirmRequest(id) {
@@ -559,14 +567,45 @@ async function handleCuratorImages(event) {
     event.target.value="";
   }
 }
-function openImagePreview(dataUrl) {
+function openImagePreview(images,index=0) {
   const existing=document.querySelector(".image-modal");
-  if(existing)existing.remove();
+  if(existing){if(existing.closeImageModal)existing.closeImageModal();else existing.remove();}
+  if(!Array.isArray(images)||!images.length)return;
+  let current=Math.max(0,Math.min(index,images.length-1));
   const modal=document.createElement("div");
   modal.className="image-modal";
-  modal.innerHTML=`<button type="button" class="image-modal-close" aria-label="Đóng">×</button><img src="${escapeHtml(dataUrl)}" alt="Hình ảnh đính kèm">`;
+  modal.innerHTML=`
+    <button type="button" class="image-modal-close" aria-label="Đóng">×</button>
+    ${images.length>1?'<button type="button" class="image-modal-arrow prev" aria-label="Ảnh trước">‹</button>':""}
+    <div class="image-modal-content">
+      <img src="${escapeHtml(images[current].dataUrl)}" alt="${escapeHtml(images[current].name||`Hình ảnh ${current+1}`)}">
+      ${images.length>1?`<div class="image-modal-counter">${current+1}/${images.length}</div>`:""}
+    </div>
+    ${images.length>1?'<button type="button" class="image-modal-arrow next" aria-label="Ảnh tiếp theo">›</button>':""}`;
   document.body.appendChild(modal);
-  modal.addEventListener("click",event=>{if(event.target===modal||event.target.classList.contains("image-modal-close"))modal.remove();});
+  const image=modal.querySelector(".image-modal-content img");
+  const counter=modal.querySelector(".image-modal-counter");
+  const showImage=(nextIndex)=>{
+    current=(nextIndex+images.length)%images.length;
+    image.src=images[current].dataUrl;
+    image.alt=images[current].name||`Hình ảnh ${current+1}`;
+    if(counter)counter.textContent=`${current+1}/${images.length}`;
+  };
+  const closeModal=()=>{
+    document.removeEventListener("keydown",handleKeyboard);
+    modal.remove();
+  };
+  modal.closeImageModal=closeModal;
+  const handleKeyboard=(event)=>{
+    if(event.key==="ArrowLeft"){event.preventDefault();showImage(current-1);}
+    if(event.key==="ArrowRight"){event.preventDefault();showImage(current+1);}
+    if(event.key==="Escape")closeModal();
+  };
+  modal.querySelector(".image-modal-close").addEventListener("click",closeModal);
+  modal.querySelector(".prev")?.addEventListener("click",()=>showImage(current-1));
+  modal.querySelector(".next")?.addEventListener("click",()=>showImage(current+1));
+  modal.addEventListener("click",event=>{if(event.target===modal)closeModal();});
+  document.addEventListener("keydown",handleKeyboard);
 }
 async function sendRequest() {
   const hands=[...document.querySelectorAll('input[name="hand"]:checked')].map(i=>i.value);
@@ -638,6 +677,9 @@ async function init() {
 }
 document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>enterRole(b.dataset.role)));
 $("adminPasswordForm").addEventListener("submit",submitAdminPassword);
+$("adminPassword").addEventListener("input",()=>{
+  if($("adminPassword").value==="0000")authenticateAdminPassword();
+});
 $("closeAdminPassword").addEventListener("click",closeAdminPasswordModal);
 $("cancelAdminPassword").addEventListener("click",closeAdminPasswordModal);
 $("adminPasswordModal").addEventListener("click",event=>{
