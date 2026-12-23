@@ -83,16 +83,35 @@ function updateSendButton() {
   $("sendRequest").disabled=!selectedCell||!name||count===0;
   $("sendHint").textContent=count?"Sẵn sàng gửi yêu cầu.":"Chọn ít nhất một vị trí để gửi.";
 }
+function openAdminPasswordModal() {
+  $("adminPasswordModal").classList.remove("hidden");
+  $("adminPassword").value="";
+  $("adminPasswordError").textContent="";
+  $("adminPassword").focus();
+}
+function closeAdminPasswordModal() {
+  $("adminPasswordModal").classList.add("hidden");
+  $("adminPassword").value="";
+  $("adminPasswordError").textContent="";
+  activeRole=null;
+}
+function submitAdminPassword(event) {
+  event.preventDefault();
+  if($("adminPassword").value==="0000") {
+    $("adminPasswordModal").classList.add("hidden");
+    $("adminPassword").value="";
+    $("adminPasswordError").textContent="";
+    activeRole="Admin";
+    showScreen(adminScreen);
+    renderAdminAssignments();
+    return;
+  }
+  $("adminPasswordError").textContent="Mật khẩu Admin không đúng.";
+  $("adminPassword").select();
+}
 function enterRole(role) {
   activeRole=role; selectedCell=null; selectedCurator=null;
-  if(role==="Admin") {
-    const password=window.prompt("Nhập mật khẩu Admin:");
-    if(password!=="1234") {
-      activeRole=null;
-      toast("Mật khẩu Admin không đúng.");
-      return;
-    }
-  }
+  if(role==="Admin") {openAdminPasswordModal();return;}
   if(role==="Culi") {
     showScreen(culiScreen);
     void restoreSoundPreference();
@@ -618,6 +637,15 @@ async function init() {
   } catch(e){console.error(e);$("connectionText").textContent="Chưa kết nối";toast("Kết nối Firebase thất bại. Kiểm tra cấu hình và Anonymous Auth.");}
 }
 document.querySelectorAll("[data-role]").forEach(b=>b.addEventListener("click",()=>enterRole(b.dataset.role)));
+$("adminPasswordForm").addEventListener("submit",submitAdminPassword);
+$("closeAdminPassword").addEventListener("click",closeAdminPasswordModal);
+$("cancelAdminPassword").addEventListener("click",closeAdminPasswordModal);
+$("adminPasswordModal").addEventListener("click",event=>{
+  if(event.target==="adminPasswordModal")closeAdminPasswordModal();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&!$("adminPasswordModal").classList.contains("hidden"))closeAdminPasswordModal();
+});
 $("backHome").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
 $("backHomeCuli").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});
 $("backHomeAdmin").addEventListener("click",()=>{activeRole=null;showScreen(homeScreen);});

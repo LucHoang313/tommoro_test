@@ -29,6 +29,18 @@
 .sender-status{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:5px;font-size:9px;font-weight:700;white-space:nowrap}
 .sender-status.confirmed{background:#1c493c;color:#a7ebce}
 .sender-status.pending{background:#4b3a22;color:#e5c17f}
+.admin-password-modal{position:fixed;z-index:30;inset:0;background:#050912df;display:grid;place-items:center;padding:20px;backdrop-filter:blur(5px)}
+.admin-password-dialog{position:relative;width:min(390px,100%);border:1px solid #ffffff18;border-radius:16px;background:#111d2e;padding:28px;text-align:center;box-shadow:0 20px 60px #0008}
+.admin-password-close{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:50%;background:#17263b;color:#aabbd1;font-size:18px;cursor:pointer}
+.admin-password-icon{width:48px;height:48px;margin:0 auto 12px;border-radius:14px;background:#463b72;color:#c9baff;display:grid;place-items:center;font-size:20px}
+.admin-password-dialog h3{margin:0 0 7px;font-size:18px}
+.admin-password-dialog>p:not(.admin-password-error){margin:0 0 18px;color:#91a0b5;font-size:11px}
+.admin-password-dialog label{display:block;margin-bottom:7px;text-align:left;color:#cbd7e8;font-size:11px;font-weight:700}
+.admin-password-dialog .text-input{text-align:left}
+.admin-password-error{min-height:18px;margin:7px 0 0;color:#ff9da6;font-size:10px;text-align:left}
+.admin-password-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.admin-password-actions .primary-button{width:auto;margin:0}
+.admin-password-actions .ghost-button{width:100%;font-family:inherit}
 .detail-field{display:grid;gap:8px;font-size:11px;font-weight:700;color:#cbd7e8}
 .detail-field small,.attachment-heading small{color:#8294aa;font-weight:500}
 .note-input{resize:vertical;min-height:82px;line-height:1.5}

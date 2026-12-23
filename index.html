@@ -144,6 +144,21 @@
     <footer> CÓ LÒNG THÌ DONATE MÌNH <span>·</span> 1231032002<span>·</span> TECHCOMBANK</footer>
   </main>
   <div id="toast" class="toast"></div>
+  <div id="adminPasswordModal" class="admin-password-modal hidden" role="dialog" aria-modal="true" aria-labelledby="adminPasswordTitle">
+    <form id="adminPasswordForm" class="admin-password-dialog">
+      <button type="button" id="closeAdminPassword" class="admin-password-close" aria-label="Đóng">×</button>
+      <div class="admin-password-icon">⚙</div>
+      <h3 id="adminPasswordTitle">Xác thực Admin</h3>
+      <p>Nhập mật khẩu để truy cập trang phân công.</p>
+      <label for="adminPassword">Mật khẩu Admin</label>
+      <input id="adminPassword" class="text-input" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu">
+      <p id="adminPasswordError" class="admin-password-error" aria-live="polite"></p>
+      <div class="admin-password-actions">
+        <button type="button" id="cancelAdminPassword" class="ghost-button">Hủy</button>
+        <button type="submit" class="primary-button">Xác nhận <span>→</span></button>
+      </div>
+    </form>
+  </div>
   <script type="module" src="app.js"></script>
 </body>
 </html>
